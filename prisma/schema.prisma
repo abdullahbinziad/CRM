@@ -1,0 +1,362 @@
+// Flexi CRM data model
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Team
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  STAFF
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         UserRole    @default(STAFF)
+  createdAt    DateTime    @default(now())
+  notes        ClientNote[]
+  updateLogs   UpdateLog[]
+}
+
+// ---------------------------------------------------------------------------
+// Clients & leads
+// ---------------------------------------------------------------------------
+
+enum ClientKind {
+  LEAD
+  CLIENT
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  NEGOTIATING
+  WON
+  LOST
+}
+
+model Client {
+  id           String     @id @default(cuid())
+  kind         ClientKind @default(LEAD)
+  leadStatus   LeadStatus @default(NEW)
+  name         String
+  company      String?
+  email        String?
+  phone        String?
+  address      String?
+  website      String?
+  source       String?
+  birthday     DateTime?  @db.Date
+  notesText    String?
+  emailOptOut  Boolean    @default(false)
+  portalToken  String     @unique
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  projects      Project[]
+  quotations    Quotation[]
+  invoices      Invoice[]
+  subscriptions Subscription[]
+  notes         ClientNote[]
+  emails        EmailLog[]
+
+  @@index([kind])
+}
+
+model ClientNote {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  body        String
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Projects (websites / software we build & maintain) and their update log
+// ---------------------------------------------------------------------------
+
+enum ProjectType {
+  WEBSITE
+  SOFTWARE
+  MOBILE_APP
+  OTHER
+}
+
+model Project {
+  id             String         @id @default(cuid())
+  clientId       String
+  client         Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name           String
+  type           ProjectType    @default(WEBSITE)
+  url            String?
+  techStack      String?
+  currentVersion String?
+  description    String?
+  createdAt      DateTime       @default(now())
+  updates        UpdateLog[]
+  subscriptions  Subscription[]
+}
+
+enum UpdateType {
+  UPDATE
+  VERSION_UPGRADE
+  SECURITY
+  BUG_FIX
+  FEATURE
+  BACKUP
+  OTHER
+}
+
+model UpdateLog {
+  id              String     @id @default(cuid())
+  projectId       String
+  project         Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type            UpdateType @default(UPDATE)
+  title           String
+  description     String?
+  fromVersion     String?
+  toVersion       String?
+  visibleToClient Boolean    @default(true)
+  performedAt     DateTime   @default(now())
+  createdById     String?
+  createdBy       User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime   @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Quotations
+// ---------------------------------------------------------------------------
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+model Quotation {
+  id             String          @id @default(cuid())
+  number         String          @unique
+  clientId       String
+  client         Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  title          String
+  status         QuotationStatus @default(DRAFT)
+  issueDate      DateTime        @default(now())
+  validUntil     DateTime?
+  subtotal       Decimal         @default(0) @db.Decimal(14, 2)
+  discount       Decimal         @default(0) @db.Decimal(14, 2)
+  taxRate        Decimal         @default(0) @db.Decimal(5, 2)
+  total          Decimal         @default(0) @db.Decimal(14, 2)
+  notes          String?
+  terms          String?
+  publicToken    String          @unique
+  sentAt         DateTime?
+  respondedAt    DateTime?
+  followUpCount  Int             @default(0)
+  lastFollowUpAt DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  items          QuotationItem[]
+  invoice        Invoice?
+}
+
+model QuotationItem {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Decimal   @default(1) @db.Decimal(10, 2)
+  unitPrice   Decimal   @default(0) @db.Decimal(14, 2)
+  amount      Decimal   @default(0) @db.Decimal(14, 2)
+  position    Int       @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Invoices & payments
+// ---------------------------------------------------------------------------
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIAL
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  number         String        @unique
+  clientId       String
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  quotationId    String?       @unique
+  quotation      Quotation?    @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  title          String
+  status         InvoiceStatus @default(DRAFT)
+  issueDate      DateTime      @default(now())
+  dueDate        DateTime?
+  subtotal       Decimal       @default(0) @db.Decimal(14, 2)
+  discount       Decimal       @default(0) @db.Decimal(14, 2)
+  taxRate        Decimal       @default(0) @db.Decimal(5, 2)
+  total          Decimal       @default(0) @db.Decimal(14, 2)
+  amountPaid     Decimal       @default(0) @db.Decimal(14, 2)
+  notes          String?
+  publicToken    String        @unique
+  sentAt         DateTime?
+  reminderCount  Int           @default(0)
+  lastReminderAt DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  @@index([status])
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Decimal @default(1) @db.Decimal(10, 2)
+  unitPrice   Decimal @default(0) @db.Decimal(14, 2)
+  amount      Decimal @default(0) @db.Decimal(14, 2)
+  position    Int     @default(0)
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  BKASH
+  NAGAD
+  ROCKET
+  CARD
+  OTHER
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  invoiceId String
+  invoice   Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount    Decimal       @db.Decimal(14, 2)
+  method    PaymentMethod @default(BANK_TRANSFER)
+  reference String?
+  note      String?
+  paidAt    DateTime      @default(now())
+  createdAt DateTime      @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Maintenance / recurring subscriptions
+// ---------------------------------------------------------------------------
+
+enum BillingInterval {
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  CANCELLED
+}
+
+model Subscription {
+  id             String             @id @default(cuid())
+  clientId       String
+  client         Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  projectId      String?
+  project        Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name           String
+  description    String?
+  interval       BillingInterval    @default(MONTHLY)
+  price          Decimal            @db.Decimal(14, 2)
+  status         SubscriptionStatus @default(ACTIVE)
+  startDate      DateTime
+  endDate        DateTime
+  lastReminderAt DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  invoices       Invoice[]
+}
+
+// ---------------------------------------------------------------------------
+// Email log, settings, counters
+// ---------------------------------------------------------------------------
+
+enum EmailType {
+  QUOTATION
+  QUOTATION_FOLLOW_UP
+  INVOICE
+  PAYMENT_REMINDER
+  PAYMENT_RECEIPT
+  RENEWAL_REMINDER
+  BIRTHDAY
+  PORTAL_LINK
+  OTHER
+}
+
+enum EmailStatus {
+  SENT
+  FAILED
+  LOGGED
+}
+
+model EmailLog {
+  id        String      @id @default(cuid())
+  clientId  String?
+  client    Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  to        String
+  subject   String
+  type      EmailType
+  status    EmailStatus
+  error     String?
+  relatedId String?
+  createdAt DateTime    @default(now())
+
+  @@index([type, relatedId])
+}
+
+model Settings {
+  id                    Int     @id @default(1)
+  companyName           String  @default("Flexi Technology")
+  companyEmail          String?
+  companyPhone          String?
+  companyAddress        String?
+  companyWebsite        String?
+  currencySymbol        String  @default("৳")
+  defaultTaxRate        Decimal @default(0) @db.Decimal(5, 2)
+  paymentInstructions   String?
+  quoteFollowUpDays     Int     @default(3)
+  quoteMaxFollowUps     Int     @default(3)
+  invoiceReminderDays   Int     @default(3)
+  invoiceMaxReminders   Int     @default(3)
+  renewalReminderDays   Int     @default(7)
+  birthdayEmailsEnabled Boolean @default(true)
+}
+
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}

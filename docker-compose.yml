@@ -1,0 +1,68 @@
+# Docker Compose for Dokploy (or any Docker host).
+# Set the variables in Dokploy's "Environment" tab (see .env.example).
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-crm}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-crm}?schema=public
+      AUTH_SECRET: ${AUTH_SECRET}
+      APP_URL: ${APP_URL}
+      CRON_SECRET: ${CRON_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    expose:
+      - "3000"
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-crm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-crm}
+    volumes:
+      - crm-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Sends quote follow-ups, payment/renewal reminders and birthday emails once a day.
+  cron:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      APP_INTERNAL_URL: http://app:3000
+      CRON_SECRET: ${CRON_SECRET}
+      CRON_TIME: ${CRON_TIME:-03:00}
+    # Calls /api/cron/daily once a day at CRON_TIME (UTC, HH:MM).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        echo "CRM cron: daily at $${CRON_TIME} UTC"
+        while true; do
+          if [ "$$(date -u +%H:%M)" = "$${CRON_TIME}" ]; then
+            curl -fsS -H "Authorization: Bearer $${CRON_SECRET}" "$${APP_INTERNAL_URL}/api/cron/daily" || echo "cron call failed"
+            echo
+            sleep 61
+          fi
+          sleep 30
+        done
+
+volumes:
+  crm-db:
