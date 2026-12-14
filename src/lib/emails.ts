@@ -181,6 +181,31 @@ export async function emailRenewalReminder(serviceId: string): Promise<Result> {
   return res;
 }
 
+/** Tells the client a service was put on hold because its renewal is unpaid. */
+export async function emailServiceSuspended(serviceId: string): Promise<Result> {
+  const svc = await prisma.service.findUniqueOrThrow({ where: { id: serviceId }, include: { client: true, project: true } });
+  const brand = await getBrand(svc.brandId);
+  if (!svc.client.email) return { ok: false, skipped: "Client has no email address" };
+  const html = layout(brand, {
+    heading: "Your service is on hold",
+    paragraphs: [
+      `Hi ${svc.client.name},`,
+      `Your "${svc.name}"${svc.project ? ` service for ${svc.project.name}` : " service"} was due on ${formatDate(svc.nextDueDate)} and the renewal is still unpaid, so we have put it on hold.`,
+      `As soon as the renewal invoice is paid, the service becomes active again. You can pay online from your client portal. If you have already paid, please reply with the payment reference.`,
+    ],
+    button: { label: "Pay in your client portal", url: appUrl("/portal/invoices") },
+  });
+  return sendEmail({
+    ...brandSender(brand),
+    to: svc.client.email,
+    subject: `On hold: ${svc.name} (renewal unpaid)`,
+    html,
+    type: "SERVICE_SUSPENDED",
+    clientId: svc.clientId,
+    relatedId: svc.id,
+  });
+}
+
 /** The brand a client "belongs to" for group-level emails (birthday, portal). */
 async function clientBrand(client: { brandId: string | null }): Promise<BrandInfo> {
   if (client.brandId) return getBrand(client.brandId);

@@ -15,23 +15,29 @@ import { UpdateTimeline } from "@/features/updates/components/update-timeline";
 import { listBrands } from "@/lib/brand";
 import { addCycle, cycleLabel, cycleSuffix } from "@/lib/billing-cycle";
 import { prisma } from "@/lib/db";
-import { formatDate, formatMoney, num, toDateInput } from "@/lib/utils";
+import { getSettings } from "@/lib/settings";
+import { addDays, formatDate, formatMoney, num, toDateInput } from "@/lib/utils";
 
 export default async function ServicePage({ params }: PageProps<"/services/[id]">) {
   const { id } = await params;
   const service = await getService(id);
   if (!service) notFound();
-  const [clients, projects, brands, products] = await Promise.all([
+  const [clients, projects, brands, products, settings] = await Promise.all([
     prisma.client.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, company: true } }),
     prisma.project.findMany({ where: { clientId: service.clientId }, select: { id: true, name: true, clientId: true } }),
     listBrands(true),
     productOptions([service.brandId]),
+    getSettings(),
   ]);
   const sym = service.brand.currencySymbol;
   const recurring = service.cycle !== "ONE_TIME";
   const periodStart = service.nextDueDate ?? new Date();
   const periodEnd = recurring ? addCycle(periodStart, service.cycle) : null;
   const TypeIcon = service.product ? productTypeMeta(service.product.type).icon : Receipt;
+  const autoInvoiceOn =
+    recurring && service.autoRenew && settings.autoRenewalInvoices && service.nextDueDate && !service.cancelRequestedAt
+      ? addDays(service.nextDueDate, -settings.renewalInvoiceDays)
+      : null;
   const showUpdates = service.product?.type === "MAINTENANCE" || service.updates.length > 0 || !!service.projectId;
 
   return (
@@ -160,6 +166,11 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
                 <SubmitButton className="btn-primary w-full">
                   <FilePlus2 className="size-4" /> Create renewal invoice
                 </SubmitButton>
+                <p className="text-xs text-zinc-500">
+                  {autoInvoiceOn
+                    ? `Automatic: created and emailed on ${formatDate(autoInvoiceOn > new Date() ? autoInvoiceOn : new Date())} if not created by then.`
+                    : "Automatic renewal invoices are off for this service."}
+                </p>
               </form>
               <form action={sendRenewalReminder.bind(null, service.id)} className="border-t border-zinc-100 p-5">
                 <SubmitButton className="btn-secondary w-full">
