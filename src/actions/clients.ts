@@ -2,12 +2,11 @@
 
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { emailPortalLink } from "@/lib/emails";
 import { brandFromForm } from "@/lib/brand";
 import { newToken, parseDateInput, str } from "@/lib/utils";
 import type { ClientKind, LeadStatus, ProjectType } from "@/generated/prisma/enums";
 import { revalidatePath } from "next/cache";
-import { emailMsg, go } from "./helpers";
+import { go } from "./helpers";
 
 function clientData(fd: FormData) {
   return {
@@ -70,18 +69,6 @@ export async function addNote(id: string, fd: FormData) {
   const body = str(fd.get("body"));
   if (body) await prisma.clientNote.create({ data: { clientId: id, body, createdById: user.id } });
   revalidatePath(`/clients/${id}`);
-}
-
-export async function regeneratePortalToken(id: string) {
-  await requireUser();
-  await prisma.client.update({ where: { id }, data: { portalToken: newToken() } });
-  go(`/clients/${id}`, { ok: "New portal link created. The old link no longer works." });
-}
-
-export async function sendPortalLink(id: string) {
-  await requireUser();
-  const r = await emailPortalLink(id);
-  go(`/clients/${id}`, emailMsg(r, "Portal link"));
 }
 
 // ---- Projects & update log ---------------------------------------------

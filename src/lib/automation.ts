@@ -9,6 +9,7 @@ export type AutomationReport = {
   invoicesMarkedOverdue: number;
   quotationsExpired: number;
   proposalFollowUps: number;
+  servicesCancelled: number;
   servicesOnHold: number;
   quoteFollowUps: number;
   paymentReminders: number;
@@ -28,6 +29,7 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
     invoicesMarkedOverdue: 0,
     quotationsExpired: 0,
     proposalFollowUps: 0,
+    servicesCancelled: 0,
     servicesOnHold: 0,
     quoteFollowUps: 0,
     paymentReminders: 0,
@@ -57,6 +59,14 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
     await prisma.service.updateMany({
       where: { status: "ACTIVE", cycle: { not: "ONE_TIME" }, nextDueDate: { lt: addDays(today, -14) } },
       data: { status: "ON_HOLD" },
+    })
+  ).count;
+
+  // 1c. Approved "cancel at end of period" requests take effect on the due date.
+  report.servicesCancelled = (
+    await prisma.service.updateMany({
+      where: { status: { in: ["ACTIVE", "ON_HOLD"] }, autoRenew: false, cancelRequestedAt: { not: null }, nextDueDate: { lte: today } },
+      data: { status: "CANCELLED", cancelledAt: now },
     })
   ).count;
 

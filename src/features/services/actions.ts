@@ -83,3 +83,38 @@ export async function deleteService(id: string) {
   await prisma.service.delete({ where: { id } });
   go("/services", { ok: "Service deleted" });
 }
+
+/** Accepts a client's cancellation request from the portal. */
+export async function approveCancellation(id: string) {
+  await requireUser();
+  const s = await prisma.service.findUniqueOrThrow({ where: { id } });
+  const atPeriodEnd = s.cancelWhen === "END_OF_PERIOD" && s.nextDueDate && s.nextDueDate > new Date() && s.status === "ACTIVE";
+  if (atPeriodEnd) {
+    // Stops renewing now; the daily automation cancels it on the due date.
+    await prisma.service.update({ where: { id }, data: { autoRenew: false } });
+    go(`/services/${id}`, { ok: `Cancellation approved. The service stays active until ${s.nextDueDate!.toISOString().slice(0, 10)} and will not renew.` });
+  }
+  await prisma.service.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date(), autoRenew: false } });
+  const voided = await voidUnpaidInvoices(id);
+  go(`/services/${id}`, { ok: voided ? `Service cancelled. ${voided} unpaid invoice(s) for it were cancelled too.` : "Service cancelled" });
+}
+
+/** Cancels the service's unpaid invoices that bill nothing else and have no payments, so the client is not asked to pay for a cancelled service. */
+async function voidUnpaidInvoices(serviceId: string) {
+  const invoices = await prisma.invoice.findMany({
+    where: { status: { in: ["DRAFT", "SENT", "OVERDUE"] }, OR: [{ serviceId }, { items: { some: { serviceId } } }], payments: { none: {} } },
+    select: { id: true, serviceId: true, items: { select: { serviceId: true } } },
+  });
+  // A line without a service (such as a setup fee) still belongs to it when the invoice itself does.
+  const ownLine = (inv: (typeof invoices)[number], line: { serviceId: string | null }) =>
+    line.serviceId === serviceId || (line.serviceId === null && inv.serviceId === serviceId);
+  const ids = invoices.filter((inv) => inv.items.every((it) => ownLine(inv, it))).map((inv) => inv.id);
+  if (ids.length) await prisma.invoice.updateMany({ where: { id: { in: ids } }, data: { status: "CANCELLED" } });
+  return ids.length;
+}
+
+export async function dismissCancellation(id: string) {
+  await requireUser();
+  await prisma.service.update({ where: { id }, data: { cancelRequestedAt: null, cancelReason: null, cancelWhen: null } });
+  go(`/services/${id}`, { ok: "Cancellation request dismissed" });
+}

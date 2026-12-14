@@ -18,21 +18,39 @@ function hosts(sandbox: boolean) {
   };
 }
 
-/** Start a payment for the invoice's outstanding balance. Returns the gateway URL to redirect to. */
+/** Start a payment for one invoice's outstanding balance. Returns the gateway URL to redirect to. */
 export async function startInvoicePayment(invoiceToken: string): Promise<{ url?: string; error?: string }> {
-  const inv = await prisma.invoice.findUnique({
-    where: { publicToken: invoiceToken },
-    include: { client: true, brand: true },
-  });
+  const inv = await prisma.invoice.findUnique({ where: { publicToken: invoiceToken }, select: { id: true } });
   if (!inv) return { error: "Invoice not found" };
-  const b = inv.brand;
+  return startPayment([inv.id]);
+}
+
+const PAYABLE = ["SENT", "PARTIAL", "OVERDUE"];
+
+/**
+ * Start one SSLCommerz checkout for one or more invoices of the same client
+ * and brand (each brand has its own merchant account). The balance of each
+ * invoice is recorded as a separate payment once the gateway confirms.
+ */
+export async function startPayment(invoiceIds: string[], opts: { returnTo?: string } = {}): Promise<{ url?: string; error?: string }> {
+  const invoices = await prisma.invoice.findMany({ where: { id: { in: invoiceIds } }, include: { client: true, brand: true }, orderBy: { dueDate: "asc" } });
+  if (invoices.length === 0 || invoices.length !== new Set(invoiceIds).size) return { error: "Invoice not found" };
+  const first = invoices[0];
+  if (invoices.some((i) => i.brandId !== first.brandId || i.clientId !== first.clientId)) {
+    return { error: "Invoices from different brands have to be paid separately." };
+  }
+  const b = first.brand;
   if (!b.sslEnabled || !b.sslStoreId || !b.sslStorePassword) return { error: "Online payment is not available for this invoice." };
-  if (!["SENT", "PARTIAL", "OVERDUE"].includes(inv.status)) return { error: "This invoice can't be paid online." };
-  const amount = round2(num(inv.total) - num(inv.amountPaid));
+  if (invoices.some((i) => !PAYABLE.includes(i.status))) return { error: "One of these invoices can't be paid online." };
+  const allocations = invoices.map((i) => ({ invoiceId: i.id, amount: round2(num(i.total) - num(i.amountPaid)) })).filter((a) => a.amount > 0);
+  const amount = round2(allocations.reduce((s, a) => s + a.amount, 0));
   if (amount < 10) return { error: "The remaining amount is too small to pay online." };
 
-  const tranId = `${inv.number}-${randomBytes(4).toString("hex")}`.replace(/[^A-Za-z0-9-]/g, "");
-  await prisma.onlinePayment.create({ data: { invoiceId: inv.id, tranId, amount } });
+  const ref = invoices.length === 1 ? first.number : `${first.number}+${invoices.length - 1}`;
+  const tranId = `${ref}-${randomBytes(4).toString("hex")}`.replace(/[^A-Za-z0-9-]/g, "").slice(0, 30);
+  await prisma.onlinePayment.create({
+    data: { invoiceId: first.id, tranId, amount, allocations: invoices.length > 1 ? allocations : undefined, returnTo: opts.returnTo },
+  });
 
   const cb = (r: string) => appUrl(`/api/payments/sslcommerz/${r}`);
   const body = new URLSearchParams({
@@ -45,19 +63,19 @@ export async function startInvoicePayment(invoiceToken: string): Promise<{ url?:
     fail_url: cb("fail"),
     cancel_url: cb("cancel"),
     ipn_url: cb("ipn"),
-    product_name: inv.title.slice(0, 250),
+    product_name: (invoices.length === 1 ? first.title : `${invoices.length} invoices: ${invoices.map((i) => i.number).join(", ")}`).slice(0, 250),
     product_category: "Service",
     product_profile: "non-physical-goods",
     shipping_method: "NO",
-    num_of_item: "1",
-    cus_name: inv.client.name,
-    cus_email: inv.client.email || b.email || "customer@example.com",
-    cus_add1: inv.client.address || "Dhaka",
+    num_of_item: String(invoices.length),
+    cus_name: first.client.name,
+    cus_email: first.client.email || b.email || "customer@example.com",
+    cus_add1: first.client.address || "Dhaka",
     cus_city: "Dhaka",
     cus_postcode: "1000",
     cus_country: "Bangladesh",
-    cus_phone: inv.client.phone || "01700000000",
-    value_a: inv.id,
+    cus_phone: first.client.phone || "01700000000",
+    value_a: first.id,
   });
 
   try {
@@ -88,13 +106,14 @@ type ValidationResponse = {
  * Confirms a transaction with SSLCommerz (never trust the browser callback alone)
  * and records the payment once. Safe to call from both the success redirect and IPN.
  */
-export async function confirmPayment(tranId: string, valId: string): Promise<{ ok: boolean; invoiceToken?: string; message: string }> {
+export async function confirmPayment(tranId: string, valId: string): Promise<{ ok: boolean; back?: string; message: string }> {
   const op = await prisma.onlinePayment.findUnique({ where: { tranId }, include: { invoice: { include: { brand: true } } } });
   if (!op) return { ok: false, message: "Unknown transaction" };
-  const token = op.invoice.publicToken;
-  if (op.status === "PAID") return { ok: true, invoiceToken: token, message: "Payment already recorded" };
+  // Where the payer returns: the portal for batch payments, else the invoice page.
+  const back = op.returnTo ?? `/i/${op.invoice.publicToken}`;
+  if (op.status === "PAID") return { ok: true, back, message: "Payment already recorded" };
   const b = op.invoice.brand;
-  if (!b.sslStoreId || !b.sslStorePassword) return { ok: false, invoiceToken: token, message: "Gateway not configured" };
+  if (!b.sslStoreId || !b.sslStorePassword) return { ok: false, back, message: "Gateway not configured" };
 
   const url = new URL(hosts(b.sslSandbox).validate);
   url.search = new URLSearchParams({ val_id: valId, store_id: b.sslStoreId, store_passwd: b.sslStorePassword, format: "json" }).toString();
@@ -102,7 +121,7 @@ export async function confirmPayment(tranId: string, valId: string): Promise<{ o
   try {
     v = (await (await fetch(url)).json()) as ValidationResponse;
   } catch {
-    return { ok: false, invoiceToken: token, message: "Could not verify the payment yet" };
+    return { ok: false, back, message: "Could not verify the payment yet" };
   }
 
   const valid =
@@ -113,32 +132,37 @@ export async function confirmPayment(tranId: string, valId: string): Promise<{ o
 
   if (!valid) {
     await prisma.onlinePayment.update({ where: { id: op.id }, data: { status: "FAILED", valId, raw: v as object } });
-    return { ok: false, invoiceToken: token, message: "Payment could not be verified" };
+    return { ok: false, back, message: "Payment could not be verified" };
   }
 
   // Record the payment exactly once, even if success and IPN arrive together.
   const claimed = await prisma.onlinePayment.updateMany({ where: { id: op.id, status: { not: "PAID" } }, data: { status: "PAID", valId, cardType: v.card_type ?? null, raw: v as object } });
-  if (claimed.count === 0) return { ok: true, invoiceToken: token, message: "Payment already recorded" };
+  if (claimed.count === 0) return { ok: true, back, message: "Payment already recorded" };
 
-  const payment = await prisma.payment.create({
-    data: {
-      invoiceId: op.invoiceId,
-      amount: op.amount,
-      method: "SSLCOMMERZ",
-      reference: `${tranId}${v.card_type ? ` (${v.card_type})` : ""}`,
-      note: v.risk_level === "1" ? "SSLCommerz flagged this payment as high risk. Please review." : null,
-      paidAt: new Date(),
-    },
-  });
-  await prisma.onlinePayment.update({ where: { id: op.id }, data: { paymentId: payment.id } });
-  await recalcInvoice(op.invoiceId);
-  await emailPaymentReceipt(payment.id).catch(() => undefined);
-  return { ok: true, invoiceToken: token, message: "Payment successful. Thank you!" };
+  const allocations = parseAllocations(op.allocations) ?? [{ invoiceId: op.invoiceId, amount: num(op.amount) }];
+  const note = v.risk_level === "1" ? "SSLCommerz flagged this payment as high risk. Please review." : null;
+  const reference = `${tranId}${v.card_type ? ` (${v.card_type})` : ""}`;
+  let firstPaymentId: string | null = null;
+  for (const a of allocations) {
+    const payment = await prisma.payment.create({
+      data: { invoiceId: a.invoiceId, amount: a.amount, method: "SSLCOMMERZ", reference, note, paidAt: new Date() },
+    });
+    firstPaymentId ??= payment.id;
+    await recalcInvoice(a.invoiceId);
+    await emailPaymentReceipt(payment.id).catch(() => undefined);
+  }
+  await prisma.onlinePayment.update({ where: { id: op.id }, data: { paymentId: firstPaymentId } });
+  return { ok: true, back, message: "Payment successful. Thank you!" };
+}
+
+function parseAllocations(v: unknown): { invoiceId: string; amount: number }[] | null {
+  if (!Array.isArray(v) || v.length === 0) return null;
+  return v.map((a) => ({ invoiceId: String((a as { invoiceId: unknown }).invoiceId), amount: num((a as { amount: number }).amount) }));
 }
 
 export async function markOnlinePayment(tranId: string, status: "FAILED" | "CANCELLED") {
   const op = await prisma.onlinePayment.findUnique({ where: { tranId }, include: { invoice: true } });
   if (!op) return null;
   if (op.status === "PENDING") await prisma.onlinePayment.update({ where: { id: op.id }, data: { status } });
-  return op.invoice.publicToken;
+  return op.returnTo ?? `/i/${op.invoice.publicToken}`;
 }
