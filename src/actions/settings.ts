@@ -20,6 +20,8 @@ export async function saveSettings(fd: FormData) {
       companyName: str(fd.get("companyName")) ?? "My Agency",
       quoteFollowUpDays: int("quoteFollowUpDays", 3),
       quoteMaxFollowUps: int("quoteMaxFollowUps", 3),
+      proposalFollowUpDays: int("proposalFollowUpDays", 2),
+      proposalMaxFollowUps: int("proposalMaxFollowUps", 3),
       invoiceReminderDays: int("invoiceReminderDays", 3),
       invoiceMaxReminders: int("invoiceMaxReminders", 3),
       renewalReminderDays: int("renewalReminderDays", 7),
@@ -53,6 +55,6 @@ export async function removeTeamMember(id: string) {
 export async function runAutomationsNow() {
   await requireAdmin();
   const r = await runDailyAutomations();
-  const summary = `Automations ran: ${r.quoteFollowUps} quote follow-ups, ${r.paymentReminders} payment reminders, ${r.renewalReminders} renewal reminders, ${r.birthdayEmails} birthday emails, ${r.invoicesMarkedOverdue} invoices marked overdue.`;
+  const summary = `Automations ran: ${r.quoteFollowUps} quote follow-ups, ${r.proposalFollowUps} proposal follow-ups, ${r.paymentReminders} payment reminders, ${r.renewalReminders} renewal reminders, ${r.birthdayEmails} birthday emails, ${r.invoicesMarkedOverdue} invoices marked overdue.`;
   go("/settings", r.errors.length ? { error: `${summary} Problems: ${r.errors.slice(0, 3).join("; ")}` } : { ok: summary });
 }

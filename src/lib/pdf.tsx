@@ -1,23 +1,8 @@
 import "server-only";
-import path from "node:path";
-import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "./db";
+import { PDF_FONT as FONT } from "./pdf-fonts";
 import { formatDate, humanize, num } from "./utils";
-
-// The built-in PDF fonts only cover Latin, so every PDF uses Hind Siliguri
-// (OFL, assets/fonts): it covers Latin, Bangla and "৳", and its Bangla
-// conjuncts shape correctly in react-pdf (Noto Sans Bengali's do not).
-const fontDir = path.join(process.cwd(), "assets", "fonts");
-Font.register({
-  family: "HindSiliguri",
-  fonts: [
-    { src: path.join(fontDir, "HindSiliguri-Regular.ttf"), fontWeight: "normal" },
-    { src: path.join(fontDir, "HindSiliguri-SemiBold.ttf"), fontWeight: "bold" },
-  ],
-});
-// Bangla words should not be split with hyphens.
-Font.registerHyphenationCallback((word) => [word]);
-const FONT = "HindSiliguri";
 
 function money(value: unknown, symbol: string) {
   return `${symbol}${num(value as number).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

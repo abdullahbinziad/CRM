@@ -8,7 +8,7 @@ import { appUrl, daysBetween, formatDate, formatMoney, num } from "./utils";
 
 type Result = { ok: boolean; status?: string; error?: string | null; skipped?: string };
 
-async function pdfAttachment(make: () => Promise<{ buffer: Buffer; filename: string }>) {
+export async function pdfAttachment(make: () => Promise<{ buffer: Buffer; filename: string }>) {
   try {
     const { buffer, filename } = await make();
     return [{ filename, content: buffer, contentType: "application/pdf" }];

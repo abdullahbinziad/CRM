@@ -133,3 +133,7 @@ body {
     background: rgb(255 255 255 / 0.25);
   }
 }
+
+/* Text blocks inside proposals follow the brand's accent colour. */
+.prose-proposal a { color: var(--accent); }
+.prose-proposal strong { @apply font-semibold text-zinc-900; }

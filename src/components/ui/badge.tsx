@@ -54,6 +54,8 @@ const statusTone: Record<string, Tone> = {
   SENDING: "info",
   ONE_TIME: "neutral",
   RECURRING: "brand",
+  VIEWED: "violet",
+  DECLINED: "danger",
 };
 
 export function Badge({ value, label, tone, className }: { value: string; label?: string; tone?: Tone; className?: string }) {

@@ -35,9 +35,10 @@ export function BrandForm({ action, brand, disabled }: { action: (fd: FormData) 
 
         <section className="card space-y-4 p-6">
           <h2 className="font-semibold">Billing</h2>
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
             <Field label="Invoice prefix"><input name="invoicePrefix" className="input uppercase" defaultValue={brand?.invoicePrefix ?? "INV"} placeholder="FH-INV" /></Field>
             <Field label="Quotation prefix"><input name="quotePrefix" className="input uppercase" defaultValue={brand?.quotePrefix ?? "QT"} placeholder="FH-QT" /></Field>
+            <Field label="Proposal prefix"><input name="proposalPrefix" className="input uppercase" defaultValue={brand?.proposalPrefix ?? "PRP"} placeholder="FH-PRP" /></Field>
             <Field label="Currency symbol"><input name="currencySymbol" className="input" defaultValue={brand?.currencySymbol ?? "৳"} /></Field>
             <Field label="Default VAT %"><input name="defaultTaxRate" type="number" step="0.01" className="input" defaultValue={brand ? num(brand.defaultTaxRate) : 0} /></Field>
           </div>

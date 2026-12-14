@@ -34,6 +34,8 @@ export default async function SettingsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Quote follow-up every (days)"><input name="quoteFollowUpDays" type="number" min="1" className="input" defaultValue={s.quoteFollowUpDays} /></Field>
                 <Field label="Max follow-ups per quote"><input name="quoteMaxFollowUps" type="number" min="1" className="input" defaultValue={s.quoteMaxFollowUps} /></Field>
+                <Field label="Proposal follow-up every (days)" hint="Sent when the client hasn't opened or answered the proposal"><input name="proposalFollowUpDays" type="number" min="1" className="input" defaultValue={s.proposalFollowUpDays} /></Field>
+                <Field label="Max follow-ups per proposal"><input name="proposalMaxFollowUps" type="number" min="1" className="input" defaultValue={s.proposalMaxFollowUps} /></Field>
                 <Field label="Payment reminder every (days)"><input name="invoiceReminderDays" type="number" min="1" className="input" defaultValue={s.invoiceReminderDays} /></Field>
                 <Field label="Max reminders per invoice"><input name="invoiceMaxReminders" type="number" min="1" className="input" defaultValue={s.invoiceMaxReminders} /></Field>
                 <Field label="Renewal reminder (days before expiry)"><input name="renewalReminderDays" type="number" min="1" className="input" defaultValue={s.renewalReminderDays} /></Field>

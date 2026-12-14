@@ -47,6 +47,7 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
         actions={
           <>
             <Link href={`/quotations/new?clientId=${client.id}`} className="btn-secondary">+ Quotation</Link>
+            <Link href={`/proposals/new?clientId=${client.id}`} className="btn-secondary">+ Proposal</Link>
             <Link href={`/invoices/new?clientId=${client.id}`} className="btn-secondary">+ Invoice</Link>
             <Link href={`/services/new?clientId=${client.id}`} className="btn-secondary">+ Service</Link>
             <Link href={`/clients/${client.id}/edit`} className="btn-secondary">Edit</Link>
