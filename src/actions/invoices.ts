@@ -1,6 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
+import { brandFromForm } from "@/lib/brand";
 import { recalcInvoice } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { emailInvoice, emailPaymentReceipt } from "@/lib/emails";
@@ -35,10 +36,12 @@ export async function createInvoice(fd: FormData) {
   if (!f.clientId || !f.title || f.lines.length === 0) {
     go(`/invoices/new${f.clientId ? `?clientId=${f.clientId}` : ""}`, { error: "Client, title and at least one line item are required" });
   }
-  const number = await nextNumber("INV");
+  const brand = await brandFromForm(fd);
+  const number = await nextNumber(brand.invoicePrefix);
   const inv = await prisma.invoice.create({
     data: {
       number,
+      brandId: brand.id,
       clientId: f.clientId,
       title: f.title,
       issueDate: f.issueDate,

@@ -18,13 +18,6 @@ export async function saveSettings(fd: FormData) {
     create: { id: 1 },
     update: {
       companyName: str(fd.get("companyName")) ?? "My Agency",
-      companyEmail: str(fd.get("companyEmail")),
-      companyPhone: str(fd.get("companyPhone")),
-      companyAddress: str(fd.get("companyAddress")),
-      companyWebsite: str(fd.get("companyWebsite")),
-      currencySymbol: str(fd.get("currencySymbol")) ?? "৳",
-      defaultTaxRate: num(str(fd.get("defaultTaxRate")) ?? 0),
-      paymentInstructions: str(fd.get("paymentInstructions")),
       quoteFollowUpDays: int("quoteFollowUpDays", 3),
       quoteMaxFollowUps: int("quoteMaxFollowUps", 3),
       invoiceReminderDays: int("invoiceReminderDays", 3),

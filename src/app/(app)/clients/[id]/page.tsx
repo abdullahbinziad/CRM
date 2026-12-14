@@ -4,12 +4,12 @@ import { addNote, convertToClient, createProject, deleteClient, regeneratePortal
 import { CopyButton, SubmitButton } from "@/components/client-bits";
 import { Badge, Empty, Field, PageHeader, Section } from "@/components/ui";
 import { prisma } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
+import { getDefaultBrand } from "@/lib/brand";
 import { appUrl, daysBetween, formatDate, formatMoney, humanize, num } from "@/lib/utils";
 
 export default async function ClientPage({ params }: PageProps<"/clients/[id]">) {
   const { id } = await params;
-  const [client, settings] = await Promise.all([
+  const [client, fallbackBrand] = await Promise.all([
     prisma.client.findUnique({
       where: { id },
       include: {
@@ -17,14 +17,15 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
         projects: { orderBy: { createdAt: "desc" }, include: { _count: { select: { updates: true } } } },
         quotations: { orderBy: { createdAt: "desc" } },
         invoices: { orderBy: { createdAt: "desc" } },
-        subscriptions: { orderBy: { endDate: "asc" }, include: { project: true } },
+        subscriptions: { orderBy: { endDate: "asc" }, include: { project: true, brand: { select: { name: true } } } },
+        brand: { select: { name: true, color: true } },
         emails: { orderBy: { createdAt: "desc" }, take: 10 },
       },
     }),
-    getSettings(),
+    getDefaultBrand(),
   ]);
   if (!client) notFound();
-  const sym = settings.currencySymbol;
+  const sym = fallbackBrand.currencySymbol;
   const due = client.invoices
     .filter((i) => ["SENT", "PARTIAL", "OVERDUE"].includes(i.status))
     .reduce((s, i) => s + num(i.total) - num(i.amountPaid), 0);
@@ -63,6 +64,7 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
             <Info label="Phone" value={client.phone} />
             <Info label="Website" value={client.website} />
             <Info label="Address" value={client.address} />
+            <Info label="Brand" value={client.brand?.name ?? null} />
             <Info label="Source" value={client.source} />
             <Info label="Birthday" value={client.birthday ? formatDate(client.birthday) : null} />
             <Info label="Outstanding" value={formatMoney(due, sym)} />

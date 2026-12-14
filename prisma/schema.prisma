@@ -30,6 +30,46 @@ model User {
 }
 
 // ---------------------------------------------------------------------------
+// Brands (workspaces under the group company)
+// ---------------------------------------------------------------------------
+
+model Brand {
+  id                  String   @id @default(cuid())
+  name                String
+  slug                String   @unique
+  color               String   @default("#4f46e5")
+  logo                Bytes?
+  logoMime            String?
+  logoVersion         Int      @default(0)
+  email               String?
+  phone               String?
+  address             String?
+  website             String?
+  currencySymbol      String   @default("৳")
+  defaultTaxRate      Decimal  @default(0) @db.Decimal(5, 2)
+  paymentInstructions String?
+  invoicePrefix       String   @default("INV")
+  quotePrefix         String   @default("QT")
+  mailFromName        String?
+  mailFromEmail       String?
+  sslEnabled          Boolean  @default(false)
+  sslSandbox          Boolean  @default(true)
+  sslStoreId          String?
+  sslStorePassword    String?
+  archived            Boolean  @default(false)
+  createdAt           DateTime @default(now())
+
+  clients       Client[]
+  projects      Project[]
+  quotations    Quotation[]
+  invoices      Invoice[]
+  subscriptions Subscription[]
+  emails        EmailLog[]
+  posts         Post[]
+  campaigns     Campaign[]
+}
+
+// ---------------------------------------------------------------------------
 // Clients & leads
 // ---------------------------------------------------------------------------
 
@@ -62,6 +102,9 @@ model Client {
   notesText    String?
   emailOptOut  Boolean    @default(false)
   portalToken  String     @unique
+  unsubscribeToken String @unique
+  brandId      String?
+  brand        Brand?     @relation(fields: [brandId], references: [id], onDelete: SetNull)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -71,6 +114,7 @@ model Client {
   subscriptions Subscription[]
   notes         ClientNote[]
   emails        EmailLog[]
+  campaignRecipients CampaignRecipient[]
 
   @@index([kind])
 }
@@ -100,6 +144,8 @@ model Project {
   id             String         @id @default(cuid())
   clientId       String
   client         Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  brandId        String?
+  brand          Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
   name           String
   type           ProjectType    @default(WEBSITE)
   url            String?
@@ -153,6 +199,8 @@ enum QuotationStatus {
 model Quotation {
   id             String          @id @default(cuid())
   number         String          @unique
+  brandId        String
+  brand          Brand           @relation(fields: [brandId], references: [id], onDelete: Restrict)
   clientId       String
   client         Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
   title          String
@@ -203,6 +251,8 @@ enum InvoiceStatus {
 model Invoice {
   id             String        @id @default(cuid())
   number         String        @unique
+  brandId        String
+  brand          Brand         @relation(fields: [brandId], references: [id], onDelete: Restrict)
   clientId       String
   client         Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   quotationId    String?       @unique
@@ -227,6 +277,7 @@ model Invoice {
   updatedAt      DateTime      @updatedAt
   items          InvoiceItem[]
   payments       Payment[]
+  onlinePayments OnlinePayment[]
 
   @@index([status])
 }
@@ -249,11 +300,13 @@ enum PaymentMethod {
   NAGAD
   ROCKET
   CARD
+  SSLCOMMERZ
   OTHER
 }
 
 model Payment {
   id        String        @id @default(cuid())
+  onlinePayment OnlinePayment?
   invoiceId String
   invoice   Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   amount    Decimal       @db.Decimal(14, 2)
@@ -286,6 +339,8 @@ model Subscription {
   id             String             @id @default(cuid())
   clientId       String
   client         Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  brandId        String
+  brand          Brand              @relation(fields: [brandId], references: [id], onDelete: Restrict)
   projectId      String?
   project        Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
   name           String
@@ -314,6 +369,7 @@ enum EmailType {
   RENEWAL_REMINDER
   BIRTHDAY
   PORTAL_LINK
+  NEWSLETTER
   OTHER
 }
 
@@ -327,6 +383,8 @@ model EmailLog {
   id        String      @id @default(cuid())
   clientId  String?
   client    Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  brandId   String?
+  brand     Brand?      @relation(fields: [brandId], references: [id], onDelete: SetNull)
   to        String
   subject   String
   type      EmailType
@@ -341,13 +399,6 @@ model EmailLog {
 model Settings {
   id                    Int     @id @default(1)
   companyName           String  @default("Flexi Technology")
-  companyEmail          String?
-  companyPhone          String?
-  companyAddress        String?
-  companyWebsite        String?
-  currencySymbol        String  @default("৳")
-  defaultTaxRate        Decimal @default(0) @db.Decimal(5, 2)
-  paymentInstructions   String?
   quoteFollowUpDays     Int     @default(3)
   quoteMaxFollowUps     Int     @default(3)
   invoiceReminderDays   Int     @default(3)
@@ -359,4 +410,112 @@ model Settings {
 model Counter {
   key   String @id
   value Int    @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Online payments (SSLCommerz)
+// ---------------------------------------------------------------------------
+
+enum OnlinePaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+model OnlinePayment {
+  id        String              @id @default(cuid())
+  invoiceId String
+  invoice   Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  tranId    String              @unique
+  amount    Decimal             @db.Decimal(14, 2)
+  status    OnlinePaymentStatus @default(PENDING)
+  valId     String?
+  cardType  String?
+  raw       Json?
+  paymentId String?             @unique
+  payment   Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Blog & newsletter
+// ---------------------------------------------------------------------------
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Post {
+  id            String     @id @default(cuid())
+  brandId       String
+  brand         Brand      @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  title         String
+  slug          String
+  excerpt       String?
+  content       String
+  coverImageUrl String?
+  status        PostStatus @default(DRAFT)
+  publishedAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  campaigns     Campaign[]
+
+  @@unique([brandId, slug])
+}
+
+enum CampaignAudience {
+  ALL
+  CLIENTS
+  LEADS
+}
+
+enum CampaignScope {
+  BRAND
+  GROUP
+}
+
+enum CampaignStatus {
+  DRAFT
+  SENDING
+  SENT
+}
+
+model Campaign {
+  id          String              @id @default(cuid())
+  brandId     String
+  brand       Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  subject     String
+  body        String
+  postId      String?
+  post        Post?               @relation(fields: [postId], references: [id], onDelete: SetNull)
+  audience    CampaignAudience    @default(ALL)
+  scope       CampaignScope       @default(BRAND)
+  status      CampaignStatus      @default(DRAFT)
+  sentAt      DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  recipients  CampaignRecipient[]
+}
+
+enum RecipientStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model CampaignRecipient {
+  id         String          @id @default(cuid())
+  campaignId String
+  campaign   Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  clientId   String
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  email      String
+  status     RecipientStatus @default(PENDING)
+  error      String?
+  sentAt     DateTime?
+
+  @@unique([campaignId, clientId])
 }

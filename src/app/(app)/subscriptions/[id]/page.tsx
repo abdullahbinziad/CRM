@@ -5,15 +5,14 @@ import { SubmitButton } from "@/components/client-bits";
 import { Badge, PageHeader, Section } from "@/components/ui";
 import { addInterval } from "@/lib/billing";
 import { prisma } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
+import { getBrand, listBrands } from "@/lib/brand";
 import { daysBetween, formatDate, formatMoney } from "@/lib/utils";
 import { SubscriptionForm } from "../SubscriptionForm";
 
 export default async function SubscriptionPage({ params }: PageProps<"/subscriptions/[id]">) {
   const { id } = await params;
-  const [sub, settings] = await Promise.all([
+  const [sub] = await Promise.all([
     prisma.subscription.findUnique({ where: { id }, include: { client: true, project: true, invoices: { orderBy: { createdAt: "desc" } } } }),
-    getSettings(),
   ]);
   if (!sub) notFound();
   const [clients, projects] = await Promise.all([
@@ -22,7 +21,8 @@ export default async function SubscriptionPage({ params }: PageProps<"/subscript
   ]);
   const d = daysBetween(new Date(), sub.endDate);
   const nextEnd = addInterval(sub.endDate > new Date() ? sub.endDate : new Date(), sub.interval);
-  const sym = settings.currencySymbol;
+  const [brand, brands] = await Promise.all([getBrand(sub.brandId), listBrands(true)]);
+  const sym = brand.currencySymbol;
 
   return (
     <>
@@ -40,7 +40,7 @@ export default async function SubscriptionPage({ params }: PageProps<"/subscript
       />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <SubscriptionForm action={updateSubscription.bind(null, sub.id)} clients={clients} projects={projects} sub={sub} currency={sym} />
+          <SubscriptionForm action={updateSubscription.bind(null, sub.id)} clients={clients} projects={projects} sub={sub} currency={sym} brands={brands} brandId={sub.brandId} />
         </div>
         <div className="space-y-6">
           <Section title="Renew">

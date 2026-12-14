@@ -1,10 +1,10 @@
+import Link from "next/link";
 import { addTeamMember, removeTeamMember, runAutomationsNow, saveSettings } from "@/actions/settings";
 import { SubmitButton } from "@/components/client-bits";
 import { Badge, Field, PageHeader, Section } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { num } from "@/lib/utils";
 
 export const metadata = { title: "Settings" };
 
@@ -21,18 +21,12 @@ export default async function SettingsPage() {
         <form action={saveSettings} className="card space-y-6 p-6 lg:col-span-2">
           <fieldset disabled={!isAdmin} className="space-y-6">
             <div>
-              <h2 className="mb-3 font-semibold">Company</h2>
+              <h2 className="mb-3 font-semibold">Group</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Company name"><input name="companyName" className="input" defaultValue={s.companyName} /></Field>
-                <Field label="Email"><input name="companyEmail" className="input" defaultValue={s.companyEmail ?? ""} /></Field>
-                <Field label="Phone"><input name="companyPhone" className="input" defaultValue={s.companyPhone ?? ""} /></Field>
-                <Field label="Website"><input name="companyWebsite" className="input" defaultValue={s.companyWebsite ?? ""} /></Field>
-                <Field label="Address" className="sm:col-span-2"><textarea name="companyAddress" rows={2} className="input" defaultValue={s.companyAddress ?? ""} /></Field>
-                <Field label="Currency symbol"><input name="currencySymbol" className="input" defaultValue={s.currencySymbol} /></Field>
-                <Field label="Default VAT / tax %"><input name="defaultTaxRate" type="number" step="0.01" className="input" defaultValue={num(s.defaultTaxRate)} /></Field>
-                <Field label="Payment instructions (shown on invoices)" className="sm:col-span-2">
-                  <textarea name="paymentInstructions" rows={3} className="input" placeholder="bKash Merchant: 01XXXXXXXXX&#10;Bank: … A/C: …" defaultValue={s.paymentInstructions ?? ""} />
-                </Field>
+                <Field label="Group company name"><input name="companyName" className="input" defaultValue={s.companyName} /></Field>
+                <p className="self-end pb-2 text-xs text-slate-500">
+                  Logo, address, payment details, invoice numbering and SSLCommerz are set per brand under <Link href="/brands" className="link">Brands</Link>.
+                </p>
               </div>
             </div>
             <div>

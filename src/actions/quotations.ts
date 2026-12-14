@@ -1,6 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
+import { brandFromForm } from "@/lib/brand";
 import { convertQuotationToInvoice } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { emailQuotation } from "@/lib/emails";
@@ -34,10 +35,12 @@ export async function createQuotation(fd: FormData) {
   if (!f.clientId || !f.title || f.lines.length === 0) {
     go(`/quotations/new${f.clientId ? `?clientId=${f.clientId}` : ""}`, { error: "Client, title and at least one line item are required" });
   }
-  const number = await nextNumber("QT");
+  const brand = await brandFromForm(fd);
+  const number = await nextNumber(brand.quotePrefix);
   const q = await prisma.quotation.create({
     data: {
       number,
+      brandId: brand.id,
       clientId: f.clientId,
       title: f.title,
       validUntil: f.validUntil,
@@ -118,10 +121,12 @@ export async function convertToInvoice(id: string) {
 export async function duplicateQuotation(id: string) {
   await requireUser();
   const q = await prisma.quotation.findUniqueOrThrow({ where: { id }, include: { items: true } });
-  const number = await nextNumber("QT");
+  const brand = await prisma.brand.findUniqueOrThrow({ where: { id: q.brandId } });
+  const number = await nextNumber(brand.quotePrefix);
   const copy = await prisma.quotation.create({
     data: {
       number,
+      brandId: q.brandId,
       clientId: q.clientId,
       title: q.title,
       notes: q.notes,

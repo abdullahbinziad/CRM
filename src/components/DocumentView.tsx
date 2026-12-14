@@ -1,4 +1,4 @@
-import type { Settings } from "@/generated/prisma/client";
+import { logoUrl, type BrandInfo } from "@/lib/brand";
 import { formatDate, formatMoney, num } from "@/lib/utils";
 import { Badge } from "./ui";
 
@@ -6,14 +6,14 @@ type Item = { id: string; description: string; quantity: unknown; unitPrice: unk
 
 export function DocumentView({
   kind,
-  settings,
+  brand,
   doc,
   client,
   items,
   extra,
 }: {
   kind: "QUOTATION" | "INVOICE";
-  settings: Settings;
+  brand: BrandInfo;
   doc: {
     number: string;
     title: string;
@@ -32,7 +32,8 @@ export function DocumentView({
   items: Item[];
   extra?: React.ReactNode;
 }) {
-  const sym = settings.currencySymbol;
+  const sym = brand.currencySymbol;
+  const logo = logoUrl(brand);
   const subtotal = num(doc.subtotal as number);
   const discount = num(doc.discount as number);
   const taxRate = num(doc.taxRate as number);
@@ -43,14 +44,20 @@ export function DocumentView({
 
   return (
     <div className="card mx-auto max-w-4xl p-8 print:border-0 print:shadow-none">
-      <div className="flex flex-wrap items-start justify-between gap-6 border-b border-slate-200 pb-6">
+      <div className="flex flex-wrap items-start justify-between gap-6 border-b-2 pb-6" style={{ borderColor: brand.color }}>
         <div>
-          <div className="text-xl font-bold text-indigo-700">{settings.companyName}</div>
+          {logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt={brand.name} className="mb-2 max-h-14 max-w-56 object-contain" />
+          ) : (
+            <div className="text-xl font-bold" style={{ color: brand.color }}>{brand.name}</div>
+          )}
+          {logo && <div className="font-semibold text-slate-900">{brand.name}</div>}
           <div className="mt-1 space-y-0.5 text-sm text-slate-500">
-            {settings.companyAddress && <div className="whitespace-pre-line">{settings.companyAddress}</div>}
-            {settings.companyPhone && <div>{settings.companyPhone}</div>}
-            {settings.companyEmail && <div>{settings.companyEmail}</div>}
-            {settings.companyWebsite && <div>{settings.companyWebsite}</div>}
+            {brand.address && <div className="whitespace-pre-line">{brand.address}</div>}
+            {brand.phone && <div>{brand.phone}</div>}
+            {brand.email && <div>{brand.email}</div>}
+            {brand.website && <div>{brand.website}</div>}
           </div>
         </div>
         <div className="text-right">
@@ -128,7 +135,7 @@ export function DocumentView({
         )}
       </div>
 
-      {(doc.notes || doc.terms || (kind === "INVOICE" && settings.paymentInstructions)) && (
+      {(doc.notes || doc.terms || (kind === "INVOICE" && brand.paymentInstructions)) && (
         <div className="mt-8 grid gap-6 border-t border-slate-200 pt-6 text-sm sm:grid-cols-2">
           {doc.notes && (
             <div>
@@ -142,10 +149,10 @@ export function DocumentView({
               <p className="whitespace-pre-line text-slate-600">{doc.terms}</p>
             </div>
           )}
-          {kind === "INVOICE" && settings.paymentInstructions && (
+          {kind === "INVOICE" && brand.paymentInstructions && (
             <div>
               <div className="label">How to pay</div>
-              <p className="whitespace-pre-line text-slate-600">{settings.paymentInstructions}</p>
+              <p className="whitespace-pre-line text-slate-600">{brand.paymentInstructions}</p>
             </div>
           )}
         </div>

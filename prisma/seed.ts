@@ -18,6 +18,11 @@ async function main() {
   if (!password || password.length < 8) throw new Error("Set ADMIN_PASSWORD (min 8 chars) before seeding");
 
   await prisma.settings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
+  let brand = await prisma.brand.findFirst({ orderBy: { createdAt: "asc" } });
+  if (!brand) {
+    brand = await prisma.brand.create({ data: { name: process.env.BRAND_NAME || "Flexi Technology", slug: "main" } });
+    console.log(`Brand: ${brand.name}`);
+  }
   const admin = await prisma.user.upsert({
     where: { email },
     create: { email, name: process.env.ADMIN_NAME || "Admin", role: "ADMIN", passwordHash: await bcrypt.hash(password, 10) },
@@ -34,8 +39,8 @@ async function main() {
   const rahim = await prisma.client.create({
     data: {
       kind: "CLIENT", leadStatus: "WON", name: "Rahim Uddin", company: "Green Leaf Traders",
-      email: "rahim@example.com", phone: "+8801700000001", source: "Referral", portalToken: token(),
-      projects: { create: [{ name: "greenleaf.com.bd", type: "WEBSITE", url: "greenleaf.com.bd", techStack: "WordPress + WooCommerce", currentVersion: "6.7" }] },
+      email: "rahim@example.com", phone: "+8801700000001", source: "Referral", portalToken: token(), unsubscribeToken: token(), brandId: brand.id,
+      projects: { create: [{ brandId: brand.id, name: "greenleaf.com.bd", type: "WEBSITE", url: "greenleaf.com.bd", techStack: "WordPress + WooCommerce", currentVersion: "6.7" }] },
     },
     include: { projects: true },
   });
@@ -48,11 +53,11 @@ async function main() {
     ],
   });
   await prisma.subscription.create({
-    data: { clientId: rahim.id, projectId: project.id, name: "Website maintenance (Standard)", interval: "MONTHLY", price: 3000, startDate: days(-25), endDate: days(5), description: "Core & plugin updates, weekly backup, uptime monitoring" },
+    data: { brandId: brand.id, clientId: rahim.id, projectId: project.id, name: "Website maintenance (Standard)", interval: "MONTHLY", price: 3000, startDate: days(-25), endDate: days(5), description: "Core & plugin updates, weekly backup, uptime monitoring" },
   });
   await prisma.invoice.create({
     data: {
-      number: "INV-DEMO-0001", clientId: rahim.id, title: "Website redesign", status: "PARTIAL", issueDate: days(-20), dueDate: days(-6),
+      number: "INV-DEMO-0001", brandId: brand.id, clientId: rahim.id, title: "Website redesign", status: "PARTIAL", issueDate: days(-20), dueDate: days(-6),
       subtotal: 45000, total: 45000, amountPaid: 20000, publicToken: token(), sentAt: days(-20),
       items: { create: [{ description: "Website redesign", quantity: 1, unitPrice: 45000, amount: 45000 }] },
       payments: { create: [{ amount: 20000, method: "BKASH", reference: "TRX123", paidAt: days(-18) }] },
@@ -60,11 +65,11 @@ async function main() {
   });
 
   const lead = await prisma.client.create({
-    data: { kind: "LEAD", leadStatus: "QUOTED", name: "Nusrat Jahan", company: "Bloom Boutique", email: "nusrat@example.com", source: "Facebook", portalToken: token() },
+    data: { kind: "LEAD", leadStatus: "QUOTED", name: "Nusrat Jahan", company: "Bloom Boutique", email: "nusrat@example.com", source: "Facebook", portalToken: token(), unsubscribeToken: token(), brandId: brand.id },
   });
   await prisma.quotation.create({
     data: {
-      number: "QT-DEMO-0001", clientId: lead.id, title: "E-commerce website", status: "SENT", sentAt: days(-4), validUntil: days(26),
+      number: "QT-DEMO-0001", brandId: brand.id, clientId: lead.id, title: "E-commerce website", status: "SENT", sentAt: days(-4), validUntil: days(26),
       subtotal: 80000, total: 80000, publicToken: token(),
       items: { create: [
         { description: "E-commerce website (design + development)", quantity: 1, unitPrice: 65000, amount: 65000, position: 0 },

@@ -1,37 +1,39 @@
 import Link from "next/link";
 import { Badge, Empty, PageHeader, Section, StatCard } from "@/components/ui";
 import { prisma } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
+import { byBrand, clientsOfBrand, getActiveBrand, getDefaultBrand } from "@/lib/brand";
 import { addDays, daysBetween, formatDate, formatMoney, num, startOfDay } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function Dashboard() {
-  const settings = await getSettings();
-  const sym = settings.currencySymbol;
+  const active = await getActiveBrand();
+  const sym = (active ?? (await getDefaultBrand())).currencySymbol;
+  const b = byBrand(active);
+  const cb = active ? clientsOfBrand(active.id) : {};
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const in30 = addDays(startOfDay(now), 30);
 
   const [unpaid, paymentsThisMonth, openQuotes, activeSubs, expiring, overdue, recentLeads, leadCount] = await Promise.all([
-    prisma.invoice.findMany({ where: { status: { in: ["SENT", "PARTIAL", "OVERDUE"] } }, select: { total: true, amountPaid: true } }),
-    prisma.payment.aggregate({ _sum: { amount: true }, where: { paidAt: { gte: monthStart } } }),
-    prisma.quotation.findMany({ where: { status: { in: ["SENT", "ACCEPTED"] } }, select: { total: true } }),
-    prisma.subscription.findMany({ where: { status: "ACTIVE" }, select: { price: true, interval: true } }),
+    prisma.invoice.findMany({ where: { ...b, status: { in: ["SENT", "PARTIAL", "OVERDUE"] } }, select: { total: true, amountPaid: true } }),
+    prisma.payment.aggregate({ _sum: { amount: true }, where: { paidAt: { gte: monthStart }, invoice: b } }),
+    prisma.quotation.findMany({ where: { ...b, status: { in: ["SENT", "ACCEPTED"] } }, select: { total: true } }),
+    prisma.subscription.findMany({ where: { ...b, status: "ACTIVE" }, select: { price: true, interval: true } }),
     prisma.subscription.findMany({
-      where: { status: { in: ["ACTIVE", "EXPIRED"] }, endDate: { lte: in30 } },
+      where: { ...b, status: { in: ["ACTIVE", "EXPIRED"] }, endDate: { lte: in30 } },
       include: { client: true },
       orderBy: { endDate: "asc" },
       take: 8,
     }),
     prisma.invoice.findMany({
-      where: { status: { in: ["SENT", "PARTIAL", "OVERDUE"] }, dueDate: { lt: startOfDay(now) } },
+      where: { ...b, status: { in: ["SENT", "PARTIAL", "OVERDUE"] }, dueDate: { lt: startOfDay(now) } },
       include: { client: true },
       orderBy: { dueDate: "asc" },
       take: 8,
     }),
-    prisma.client.findMany({ where: { kind: "LEAD", leadStatus: { notIn: ["WON", "LOST"] } }, orderBy: { createdAt: "desc" }, take: 6 }),
-    prisma.client.count({ where: { kind: "LEAD", leadStatus: { notIn: ["WON", "LOST"] } } }),
+    prisma.client.findMany({ where: { ...cb, kind: "LEAD", leadStatus: { notIn: ["WON", "LOST"] } }, orderBy: { createdAt: "desc" }, take: 6 }),
+    prisma.client.count({ where: { ...cb, kind: "LEAD", leadStatus: { notIn: ["WON", "LOST"] } } }),
   ]);
 
   const outstanding = unpaid.reduce((s, i) => s + num(i.total) - num(i.amountPaid), 0);
@@ -42,8 +44,8 @@ export default async function Dashboard() {
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        subtitle={formatDate(now)}
+        title={active ? `${active.name} dashboard` : "Group dashboard"}
+        subtitle={`${formatDate(now)}${active ? "" : " · all brands"}`}
         actions={
           <>
             <Link href="/clients/new" className="btn-secondary">+ Lead</Link>

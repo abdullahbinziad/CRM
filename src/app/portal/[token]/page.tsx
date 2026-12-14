@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui";
 import { prisma } from "@/lib/db";
+import { listBrands } from "@/lib/brand";
 import { getSettings } from "@/lib/settings";
 import { daysBetween, formatDate, formatMoney, humanize, num } from "@/lib/utils";
 
@@ -8,7 +9,7 @@ export const metadata = { title: "Client portal", robots: { index: false } };
 
 export default async function Portal({ params }: PageProps<"/portal/[token]">) {
   const { token } = await params;
-  const [client, settings] = await Promise.all([
+  const [client, settings, brands] = await Promise.all([
     prisma.client.findUnique({
       where: { portalToken: token },
       include: {
@@ -16,15 +17,18 @@ export default async function Portal({ params }: PageProps<"/portal/[token]">) {
           orderBy: { name: "asc" },
           include: { updates: { where: { visibleToClient: true }, orderBy: { performedAt: "desc" }, take: 50 } },
         },
-        subscriptions: { where: { status: { not: "CANCELLED" } }, orderBy: { endDate: "asc" }, include: { project: true } },
-        invoices: { where: { status: { notIn: ["DRAFT", "CANCELLED"] } }, orderBy: { issueDate: "desc" } },
-        quotations: { where: { status: { in: ["SENT", "ACCEPTED"] } }, orderBy: { issueDate: "desc" } },
+        subscriptions: { where: { status: { not: "CANCELLED" } }, orderBy: { endDate: "asc" }, include: { project: true, brand: { select: { name: true } } } },
+        invoices: { where: { status: { notIn: ["DRAFT", "CANCELLED"] } }, orderBy: { issueDate: "desc" }, include: { brand: { select: { name: true } } } },
+        quotations: { where: { status: { in: ["SENT", "ACCEPTED"] } }, orderBy: { issueDate: "desc" }, include: { brand: { select: { name: true } } } },
       },
     }),
     getSettings(),
+    listBrands(true),
   ]);
   if (!client) notFound();
-  const sym = settings.currencySymbol;
+  const home = brands.find((b) => b.id === client.brandId) ?? brands[0];
+  const sym = home?.currencySymbol ?? "৳";
+  const multiBrand = new Set([...client.invoices, ...client.subscriptions, ...client.quotations].map((x) => x.brand.name)).size > 1;
   const now = new Date();
   const due = client.invoices
     .filter((i) => ["SENT", "PARTIAL", "OVERDUE"].includes(i.status))
@@ -32,7 +36,7 @@ export default async function Portal({ params }: PageProps<"/portal/[token]">) {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="bg-indigo-700 text-white">
+      <header className="text-white" style={{ background: home?.color ?? "#4338ca" }}>
         <div className="mx-auto max-w-5xl px-4 py-6">
           <div className="text-sm opacity-80">{settings.companyName} · Client portal</div>
           <h1 className="mt-1 text-2xl font-semibold">Welcome, {client.name}</h1>
@@ -70,7 +74,7 @@ export default async function Portal({ params }: PageProps<"/portal/[token]">) {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-semibold">{s.name}</div>
-                        {s.project && <div className="text-sm text-slate-500">{s.project.name}</div>}
+                        <div className="text-sm text-slate-500">{[s.project?.name, multiBrand ? s.brand.name : null].filter(Boolean).join(" · ")}</div>
                       </div>
                       <Badge value={s.status} />
                     </div>
@@ -143,7 +147,7 @@ export default async function Portal({ params }: PageProps<"/portal/[token]">) {
                 <tbody>
                   {client.invoices.map((i) => (
                     <tr key={i.id}>
-                      <td><a href={`/i/${i.publicToken}`} className="link">{i.number}</a><div className="text-xs text-slate-500">{i.title}</div></td>
+                      <td><a href={`/i/${i.publicToken}`} className="link">{i.number}</a><div className="text-xs text-slate-500">{i.title}{multiBrand ? ` · ${i.brand.name}` : ""}</div></td>
                       <td>{formatDate(i.issueDate)}</td>
                       <td>{formatDate(i.dueDate)}</td>
                       <td className="text-right">{formatMoney(i.total, sym)}</td>
@@ -178,7 +182,7 @@ export default async function Portal({ params }: PageProps<"/portal/[token]">) {
         )}
 
         <footer className="pb-8 text-center text-xs text-slate-400">
-          {[settings.companyName, settings.companyPhone, settings.companyEmail].filter(Boolean).join(" · ")}
+          {[settings.companyName, home?.phone, home?.email].filter(Boolean).join(" · ")}
         </footer>
       </main>
     </div>

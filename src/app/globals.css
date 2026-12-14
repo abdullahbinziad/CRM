@@ -67,3 +67,17 @@ body {
     background: white;
   }
 }
+
+/* Blog post body (rendered Markdown) */
+.prose-post {
+  @apply space-y-4 leading-7 text-slate-700;
+}
+.prose-post h1 { @apply mt-8 text-2xl font-bold text-slate-900; }
+.prose-post h2 { @apply mt-8 text-xl font-semibold text-slate-900; }
+.prose-post h3 { @apply mt-6 text-lg font-semibold text-slate-900; }
+.prose-post ul { @apply list-disc space-y-1 pl-6; }
+.prose-post ol { @apply list-decimal space-y-1 pl-6; }
+.prose-post a { @apply text-indigo-600 underline; }
+.prose-post blockquote { @apply border-l-4 border-slate-200 pl-4 italic text-slate-600; }
+.prose-post code { @apply rounded bg-slate-100 px-1 text-sm; }
+.prose-post img { @apply rounded-lg; }

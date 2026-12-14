@@ -1,18 +1,22 @@
 import Link from "next/link";
 import { Badge, Empty, PageHeader } from "@/components/ui";
+import { getActiveBrand } from "@/lib/brand";
 import { prisma } from "@/lib/db";
 import { formatDate, humanize } from "@/lib/utils";
 
 export const metadata = { title: "Update log" };
 
 export default async function UpdatesPage() {
+  const active = await getActiveBrand();
+  const pw = active ? { brandId: active.id } : {};
   const [updates, projects] = await Promise.all([
     prisma.updateLog.findMany({
+      where: { project: pw },
       orderBy: { performedAt: "desc" },
       take: 200,
       include: { project: { include: { client: true } }, createdBy: true },
     }),
-    prisma.project.findMany({ orderBy: { name: "asc" }, include: { client: true } }),
+    prisma.project.findMany({ where: pw, orderBy: { name: "asc" }, include: { client: true } }),
   ]);
   return (
     <>

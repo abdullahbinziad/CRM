@@ -5,6 +5,7 @@ import { CopyButton, PrintButton, SubmitButton } from "@/components/client-bits"
 import { DocumentView } from "@/components/DocumentView";
 import { Badge, Field, PageHeader, Section } from "@/components/ui";
 import { prisma } from "@/lib/db";
+import { getBrand } from "@/lib/brand";
 import { getSettings } from "@/lib/settings";
 import { appUrl, formatDate, formatMoney, humanize, num, toDateInput } from "@/lib/utils";
 
@@ -26,7 +27,9 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
     getSettings(),
   ]);
   if (!inv) notFound();
-  const sym = settings.currencySymbol;
+  const brand = await getBrand(inv.brandId);
+  const sym = brand.currencySymbol;
+  const online = await prisma.onlinePayment.findMany({ where: { invoiceId: inv.id }, orderBy: { createdAt: "desc" }, take: 10 });
   const balance = Math.max(0, num(inv.total) - num(inv.amountPaid));
   const emails = await prisma.emailLog.findMany({ where: { relatedId: inv.id }, orderBy: { createdAt: "desc" } });
   const link = appUrl(`/i/${inv.publicToken}`);
@@ -38,7 +41,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         title={`Invoice ${inv.number}`}
         subtitle={
           <span>
-            for <Link href={`/clients/${inv.clientId}`} className="link">{inv.client.name}</Link>
+            <span className="font-medium" style={{ color: brand.color }}>{brand.name}</span> · for <Link href={`/clients/${inv.clientId}`} className="link">{inv.client.name}</Link>
             {inv.quotation && <> · from quotation <Link href={`/quotations/${inv.quotation.id}`} className="link">{inv.quotation.number}</Link></>}
             {inv.subscription && <> · renewal of <Link href={`/subscriptions/${inv.subscription.id}`} className="link">{inv.subscription.name}</Link></>}
           </span>
@@ -52,6 +55,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             {inv.status === "DRAFT" && (
               <form action={markInvoiceSent.bind(null, inv.id)}><SubmitButton className="btn-secondary">Mark as sent</SubmitButton></form>
             )}
+            <a href={`/i/${inv.publicToken}/pdf`} target="_blank" className="btn-secondary">PDF</a>
             <PrintButton />
           </div>
         }
@@ -59,7 +63,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
 
       <div className="grid gap-6 xl:grid-cols-4">
         <div className="xl:col-span-3">
-          <DocumentView kind="INVOICE" settings={settings} client={inv.client} items={inv.items} doc={{ ...inv, dueOrValid: inv.dueDate }} />
+          <DocumentView kind="INVOICE" brand={brand} client={inv.client} items={inv.items} doc={{ ...inv, dueOrValid: inv.dueDate }} />
         </div>
         <div className="no-print space-y-6">
           <Section title="Payments">
@@ -107,6 +111,19 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
               </details>
             )}
           </Section>
+
+          {online.length > 0 && (
+            <Section title="Online payment attempts">
+              <ul className="divide-y divide-slate-100 text-sm">
+                {online.map((o) => (
+                  <li key={o.id} className="flex justify-between gap-2 p-3">
+                    <span>{formatMoney(o.amount, sym)}<div className="text-xs text-slate-500">{formatDate(o.createdAt)}{o.cardType ? ` · ${o.cardType}` : ""}</div></span>
+                    <Badge value={o.status === "PENDING" ? "DRAFT" : o.status === "CANCELLED" ? "CANCELLED" : o.status} label={humanize(o.status)} />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
 
           <Section title="Share & reminders">
             <div className="space-y-3 p-4 text-sm">

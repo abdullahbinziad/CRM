@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Badge, Empty, PageHeader } from "@/components/ui";
+import { getActiveBrand } from "@/lib/brand";
 import { prisma } from "@/lib/db";
 import { formatDate, humanize } from "@/lib/utils";
 
 export const metadata = { title: "Email log" };
 
 export default async function EmailsPage() {
-  const emails = await prisma.emailLog.findMany({ orderBy: { createdAt: "desc" }, take: 300, include: { client: true } });
+  const active = await getActiveBrand();
+  const emails = await prisma.emailLog.findMany({ where: active ? { brandId: active.id } : {}, orderBy: { createdAt: "desc" }, take: 300, include: { client: true } });
   return (
     <>
       <PageHeader title="Email log" subtitle="Every email the CRM sent, including automatic follow-ups and reminders." />

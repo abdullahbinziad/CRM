@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { InvoiceStatus } from "@/generated/prisma/enums";
 import { Badge, Empty, PageHeader, Tabs } from "@/components/ui";
 import { prisma } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
+import { byBrand, getActiveBrand, getDefaultBrand } from "@/lib/brand";
 import { formatDate, formatMoney, num } from "@/lib/utils";
 
 export const metadata = { title: "Invoices" };
@@ -14,11 +14,14 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const key = sp.status === "unpaid" ? "unpaid" : statuses.includes(sp.status as InvoiceStatus) ? (sp.status as InvoiceStatus) : "ALL";
   const where: Prisma.InvoiceWhereInput =
     key === "unpaid" ? { status: { in: ["SENT", "PARTIAL", "OVERDUE"] } } : key === "ALL" ? {} : { status: key };
-  const [invoices, settings] = await Promise.all([
-    prisma.invoice.findMany({ where, orderBy: { createdAt: "desc" }, include: { client: true }, take: 300 }),
-    getSettings(),
-  ]);
-  const sym = settings.currencySymbol;
+  const active = await getActiveBrand();
+  const invoices = await prisma.invoice.findMany({
+    where: { ...where, ...byBrand(active) },
+    orderBy: { createdAt: "desc" },
+    include: { client: true, brand: { select: { name: true } } },
+    take: 300,
+  });
+  const sym = (active ?? (await getDefaultBrand())).currencySymbol;
   const totalDue = invoices
     .filter((i) => ["SENT", "PARTIAL", "OVERDUE"].includes(i.status))
     .reduce((s, i) => s + num(i.total) - num(i.amountPaid), 0);
@@ -48,6 +51,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                 <th>Number</th>
                 <th>Client</th>
                 <th>Title</th>
+                {!active && <th>Brand</th>}
                 <th>Due date</th>
                 <th className="text-right">Total</th>
                 <th className="text-right">Balance</th>
@@ -60,6 +64,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                   <td><Link href={`/invoices/${i.id}`} className="link">{i.number}</Link></td>
                   <td><Link href={`/clients/${i.clientId}`} className="hover:underline">{i.client.name}</Link></td>
                   <td>{i.title}</td>
+                  {!active && <td className="text-slate-500">{i.brand.name}</td>}
                   <td className="text-slate-500">{formatDate(i.dueDate)}</td>
                   <td className="text-right">{formatMoney(i.total, sym)}</td>
                   <td className="text-right font-medium">{i.status === "CANCELLED" ? "—" : formatMoney(num(i.total) - num(i.amountPaid), sym)}</td>
