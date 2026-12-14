@@ -37,10 +37,10 @@ export default async function BlogPage() {
             <tbody>
               {posts.map((p) => (
                 <tr key={p.id}>
-                  <td><Link href={`/blog/${p.id}`} className="link">{p.title}</Link><div className="text-xs text-slate-500">{p.excerpt}</div></td>
-                  {!active && <td className="text-slate-500">{p.brand.name}</td>}
-                  <td className="text-slate-500">{formatDate(p.publishedAt)}</td>
-                  <td className="text-slate-500">{formatDate(p.updatedAt)}</td>
+                  <td><Link href={`/blog/${p.id}`} className="link">{p.title}</Link><div className="text-xs text-zinc-500">{p.excerpt}</div></td>
+                  {!active && <td className="text-zinc-500">{p.brand.name}</td>}
+                  <td className="text-zinc-500">{formatDate(p.publishedAt)}</td>
+                  <td className="text-zinc-500">{formatDate(p.updatedAt)}</td>
                   <td className="text-right"><Badge value={p.status === "PUBLISHED" ? "PAID" : "DRAFT"} label={p.status === "PUBLISHED" ? "Published" : "Draft"} /></td>
                 </tr>
               ))}

@@ -13,9 +13,10 @@ recurring maintenance plans, a client-facing update log and portal, and automati
 - **Clients & leads**: track people who enquired but haven't bought yet (lead status: new → contacted → quoted → won/lost), notes timeline, birthday, source.
 - **Quotations**: line items, discount, VAT; share a private link where the client can **accept or decline online**; convert to an invoice in one click.
 - **Invoices & payments**: draft → sent → partial → paid / overdue; record payments (bKash, Nagad, Rocket, bank, cash, card) with receipts; printable / save as PDF.
-- **Maintenance plans**: monthly, quarterly, half-yearly or yearly; expiry tracking; one-click renewal that extends the plan and creates the renewal invoice.
+- **Products catalog**: each brand has its own products (maintenance, ad campaigns, development, digital products), grouped, one-time or recurring with a price per billing cycle. Pick them as line items on quotations and invoices.
+- **Services**: what each client has bought, from a product or custom. Tracks status (pending, active, on hold, completed, cancelled) and the next due date. "Create renewal invoice" bills the next period once; paying it moves the due date forward. Maintenance services carry their own update log.
 - **Update log**: record every update and version upgrade on a client's website or software; choose what the client can see.
-- **Client portal**: a private link per client showing amount due, invoices, maintenance plans with remaining time, and the update history.
+- **Client portal**: a private link per client showing amount due, invoices, services with time to renewal and each service's update log.
 - **Emails**: quotation, invoice, payment receipt, portal link. **Automations** (daily cron): follow-ups for quotations that weren't accepted, payment reminders, renewal reminders before a plan expires, birthday wishes, and marking invoices overdue. Every email is recorded in the email log.
 
 Next ideas: manual payment submission by clients (bKash TrxID upload), Bangla UI, task/ticket tracking.
@@ -98,3 +99,11 @@ Any Node.js host with PostgreSQL works (Vercel + Neon/Supabase, Railway, a VPS w
 ```bash
 npm install && npm run db:deploy && npm run build && npm start
 ```
+
+## Code layout
+
+- `src/components/ui` shared building blocks (buttons are CSS utilities in `globals.css`; badges, cards, fields, tabs, empty states, flash messages).
+- `src/components/layout` the sidebar, navigation config and mobile drawer.
+- `src/features/<area>` one folder per business area (`catalog`, `services`, `updates`): server actions, queries, form parsing, constants and that area's components.
+- `src/app` routes only; pages compose features.
+- `src/lib` cross-cutting helpers (database, auth, brands, email, PDFs, billing cycles).

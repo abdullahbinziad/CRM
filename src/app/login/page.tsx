@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { login } from "@/actions/auth";
-import { Flash, SubmitButton } from "@/components/client-bits";
+import { Flash, SubmitButton } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 
@@ -11,11 +11,11 @@ export default async function LoginPage() {
   if (await getCurrentUser()) redirect("/dashboard");
   const settings = await getSettings();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-50 to-slate-100 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 to-zinc-100 px-4">
       <div className="card w-full max-w-sm p-8">
         <div className="mb-6 text-center">
-          <div className="text-xl font-bold text-indigo-700">{settings.companyName}</div>
-          <div className="text-sm text-slate-500">CRM sign in</div>
+          <div className="text-xl font-bold text-brand-700">{settings.companyName}</div>
+          <div className="text-sm text-zinc-500">CRM sign in</div>
         </div>
         <Suspense>
           <Flash />

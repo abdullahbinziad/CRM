@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deletePost, updatePost } from "@/actions/blog";
-import { SubmitButton } from "@/components/client-bits";
+import { SubmitButton } from "@/components/ui";
 import { PageHeader } from "@/components/ui";
 import { listBrands } from "@/lib/brand";
 import { prisma } from "@/lib/db";

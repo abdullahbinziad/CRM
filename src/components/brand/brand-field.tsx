@@ -1,4 +1,4 @@
-import { Field } from "./ui";
+import { Field } from "@/components/ui";
 
 /** Brand picker for create forms. Locked (shown, not editable) when `locked` is set. */
 export function BrandField({
@@ -15,7 +15,7 @@ export function BrandField({
     return (
       <Field label="Brand">
         <input type="hidden" name="brandId" value={defaultId} />
-        <div className="input bg-slate-50 text-slate-600">{b?.name ?? "—"}</div>
+        <div className="input bg-zinc-50 text-zinc-600">{b?.name ?? "—"}</div>
       </Field>
     );
   }

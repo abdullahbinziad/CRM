@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { setBrandArchived, updateBrand } from "@/actions/brands";
-import { SubmitButton } from "@/components/client-bits";
+import { SubmitButton } from "@/components/ui";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { listBrands } from "@/lib/brand";

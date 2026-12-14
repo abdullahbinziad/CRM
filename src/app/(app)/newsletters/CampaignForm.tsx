@@ -1,6 +1,6 @@
 import type { Campaign } from "@/generated/prisma/client";
-import { BrandField } from "@/components/BrandField";
-import { SubmitButton } from "@/components/client-bits";
+import { BrandField } from "@/components/brand/brand-field";
+import { SubmitButton } from "@/components/ui";
 import { Field } from "@/components/ui";
 
 export function CampaignForm({
@@ -48,7 +48,7 @@ export function CampaignForm({
       <Field label="Message * (Markdown)">
         <textarea name="body" rows={14} required className="input font-mono text-sm" defaultValue={campaign?.body ?? defaults?.body} />
       </Field>
-      <p className="text-xs text-slate-500">Every newsletter has an unsubscribe link. Contacts who unsubscribe or are marked &quot;no marketing emails&quot; are skipped.</p>
+      <p className="text-xs text-zinc-500">Every newsletter has an unsubscribe link. Contacts who unsubscribe or are marked &quot;no marketing emails&quot; are skipped.</p>
       <div className="flex justify-end"><SubmitButton>Save draft</SubmitButton></div>
     </form>
   );

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { updateInvoice } from "@/actions/invoices";
 import { PageHeader } from "@/components/ui";
+import { productOptions } from "@/features/catalog/queries";
 import { listBrands } from "@/lib/brand";
 import { prisma } from "@/lib/db";
 import { InvoiceForm } from "../../InvoiceForm";
@@ -13,10 +14,11 @@ export default async function EditPage({ params }: PageProps<"/invoices/[id]/edi
     listBrands(true),
   ]);
   if (!doc) notFound();
+  const products = await productOptions([doc.brandId]);
   return (
     <>
       <PageHeader title={`Edit ${doc.number}`} />
-      <InvoiceForm action={updateInvoice.bind(null, id)} clients={clients} invoice={doc} brands={brands} brandId={doc.brandId} currency={doc.brand.currencySymbol} />
+      <InvoiceForm action={updateInvoice.bind(null, id)} clients={clients} invoice={doc} brands={brands} brandId={doc.brandId} currency={doc.brand.currencySymbol} products={products} />
     </>
   );
 }

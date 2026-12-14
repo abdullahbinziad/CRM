@@ -8,8 +8,8 @@ import {
   sendQuotationFollowUp,
   setQuotationStatus,
 } from "@/actions/quotations";
-import { CopyButton, PrintButton, SubmitButton } from "@/components/client-bits";
-import { DocumentView } from "@/components/DocumentView";
+import { CopyButton, PrintButton, SubmitButton } from "@/components/ui";
+import { DocumentView } from "@/components/documents/document-view";
 import { Badge, PageHeader, Section } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { getBrand } from "@/lib/brand";
@@ -69,7 +69,7 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
         <div className="no-print space-y-6">
           <Section title="Share">
             <div className="space-y-3 p-4 text-sm">
-              <p className="text-slate-600">The client can view and accept this quotation online.</p>
+              <p className="text-zinc-600">The client can view and accept this quotation online.</p>
               <div className="flex flex-wrap gap-2">
                 <CopyButton text={link} />
                 <a href={link} target="_blank" className="btn-secondary">Open</a>
@@ -78,12 +78,12 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
           </Section>
           <Section title="Status">
             <div className="space-y-3 p-4 text-sm">
-              <div className="flex justify-between"><span className="text-slate-500">Status</span><Badge value={q.status} /></div>
-              <div className="flex justify-between"><span className="text-slate-500">Sent</span><span>{formatDate(q.sentAt)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Responded</span><span>{formatDate(q.respondedAt)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Follow-ups sent</span><span>{q.followUpCount} / {settings.quoteMaxFollowUps}</span></div>
+              <div className="flex justify-between"><span className="text-zinc-500">Status</span><Badge value={q.status} /></div>
+              <div className="flex justify-between"><span className="text-zinc-500">Sent</span><span>{formatDate(q.sentAt)}</span></div>
+              <div className="flex justify-between"><span className="text-zinc-500">Responded</span><span>{formatDate(q.respondedAt)}</span></div>
+              <div className="flex justify-between"><span className="text-zinc-500">Follow-ups sent</span><span>{q.followUpCount} / {settings.quoteMaxFollowUps}</span></div>
               {q.status === "SENT" && (
-                <p className="rounded bg-indigo-50 p-2 text-xs text-indigo-700">
+                <p className="rounded bg-brand-50 p-2 text-xs text-brand-700">
                   Automatic follow-up emails go out every {settings.quoteFollowUpDays} days until the client responds (max {settings.quoteMaxFollowUps}).
                 </p>
               )}
@@ -104,11 +104,11 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
             </div>
           </Section>
           <Section title="Emails">
-            <ul className="divide-y divide-slate-100 text-sm">
-              {emails.length === 0 && <li className="p-4 text-slate-500">None yet.</li>}
+            <ul className="divide-y divide-zinc-100 text-sm">
+              {emails.length === 0 && <li className="p-4 text-zinc-500">None yet.</li>}
               {emails.map((e) => (
                 <li key={e.id} className="flex justify-between gap-2 p-3">
-                  <span>{humanize(e.type)}<div className="text-xs text-slate-500">{formatDate(e.createdAt)}</div></span>
+                  <span>{humanize(e.type)}<div className="text-xs text-zinc-500">{formatDate(e.createdAt)}</div></span>
                   <Badge value={e.status} />
                 </li>
               ))}

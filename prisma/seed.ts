@@ -45,15 +45,34 @@ async function main() {
     include: { projects: true },
   });
   const project = rahim.projects[0];
+  const group = await prisma.productGroup.create({ data: { brandId: brand.id, name: "Maintenance" } });
+  const product = await prisma.product.create({
+    data: {
+      brandId: brand.id, groupId: group.id, name: "Website Maintenance (Standard)", type: "MAINTENANCE", billingType: "RECURRING",
+      description: "Updates, backups, security and support for your website.",
+      features: "Core and plugin updates\nWeekly backup\nUptime monitoring",
+      prices: { create: [{ cycle: "MONTHLY", price: 3000 }, { cycle: "YEARLY", price: 30000 }] },
+    },
+  });
+  await prisma.product.create({
+    data: {
+      brandId: brand.id, name: "Meta Ads Management", type: "AD_CAMPAIGN", billingType: "RECURRING",
+      description: "Campaign setup, creatives and weekly optimisation. Ad budget is billed separately.",
+      prices: { create: [{ cycle: "MONTHLY", price: 8000 }] },
+    },
+  });
+  const service = await prisma.service.create({
+    data: {
+      brandId: brand.id, clientId: rahim.id, projectId: project.id, productId: product.id, name: "Website Maintenance (Standard)", cycle: "MONTHLY",
+      price: 3000, status: "ACTIVE", startDate: days(-25), nextDueDate: days(5), description: "Core & plugin updates, weekly backup, uptime monitoring",
+    },
+  });
   await prisma.updateLog.createMany({
     data: [
-      { projectId: project.id, type: "VERSION_UPGRADE", title: "WordPress core upgraded", fromVersion: "6.6", toVersion: "6.7", performedAt: days(-12), createdById: admin.id },
-      { projectId: project.id, type: "SECURITY", title: "Security patches for 8 plugins", performedAt: days(-5), createdById: admin.id },
-      { projectId: project.id, type: "BACKUP", title: "Monthly full backup taken", performedAt: days(-1), createdById: admin.id },
+      { projectId: project.id, serviceId: service.id, type: "VERSION_UPGRADE", title: "WordPress core upgraded", fromVersion: "6.6", toVersion: "6.7", performedAt: days(-12), createdById: admin.id },
+      { projectId: project.id, serviceId: service.id, type: "SECURITY", title: "Security patches for 8 plugins", performedAt: days(-5), createdById: admin.id },
+      { projectId: project.id, serviceId: service.id, type: "BACKUP", title: "Monthly full backup taken", performedAt: days(-1), createdById: admin.id },
     ],
-  });
-  await prisma.subscription.create({
-    data: { brandId: brand.id, clientId: rahim.id, projectId: project.id, name: "Website maintenance (Standard)", interval: "MONTHLY", price: 3000, startDate: days(-25), endDate: days(5), description: "Core & plugin updates, weekly backup, uptime monitoring" },
   });
   await prisma.invoice.create({
     data: {

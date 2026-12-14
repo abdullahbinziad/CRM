@@ -30,7 +30,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
     where,
     orderBy: { updatedAt: "desc" },
     take: 200,
-    include: { brand: { select: { name: true } }, _count: { select: { invoices: true, quotations: true, subscriptions: true } } },
+    include: { brand: { select: { name: true } }, _count: { select: { invoices: true, quotations: true, services: true } } },
   });
   const qs = (k: string) => `/clients?${new URLSearchParams({ ...(k !== "ALL" ? { kind: k } : {}), ...(q ? { q } : {}) })}`;
 
@@ -73,9 +73,9 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
                 <tr key={c.id}>
                   <td>
                     <Link href={`/clients/${c.id}`} className="link">{c.name}</Link>
-                    {c.company && <div className="text-xs text-slate-500">{c.company}</div>}
+                    {c.company && <div className="text-xs text-zinc-500">{c.company}</div>}
                   </td>
-                  <td className="text-slate-600">
+                  <td className="text-zinc-600">
                     <div>{c.email}</div>
                     <div className="text-xs">{c.phone}</div>
                   </td>
@@ -83,12 +83,12 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
                     <Badge value={c.kind} />
                     {c.kind === "LEAD" && <Badge value={c.leadStatus} />}
                   </td>
-                  <td className="text-slate-600">{c.source ?? "—"}</td>
-                  {!active && <td className="text-slate-500">{c.brand?.name ?? "—"}</td>}
-                  <td className="text-xs text-slate-500">
-                    {c._count.quotations} quotes · {c._count.invoices} invoices · {c._count.subscriptions} plans
+                  <td className="text-zinc-600">{c.source ?? "—"}</td>
+                  {!active && <td className="text-zinc-500">{c.brand?.name ?? "—"}</td>}
+                  <td className="text-xs text-zinc-500">
+                    {c._count.quotations} quotes · {c._count.invoices} invoices · {c._count.services} services
                   </td>
-                  <td className="text-slate-500">{formatDate(c.createdAt)}</td>
+                  <td className="text-zinc-500">{formatDate(c.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

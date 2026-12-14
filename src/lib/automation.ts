@@ -7,7 +7,7 @@ import { addDays, startOfDay } from "./utils";
 export type AutomationReport = {
   invoicesMarkedOverdue: number;
   quotationsExpired: number;
-  subscriptionsExpired: number;
+  servicesOnHold: number;
   quoteFollowUps: number;
   paymentReminders: number;
   renewalReminders: number;
@@ -25,7 +25,7 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
   const report: AutomationReport = {
     invoicesMarkedOverdue: 0,
     quotationsExpired: 0,
-    subscriptionsExpired: 0,
+    servicesOnHold: 0,
     quoteFollowUps: 0,
     paymentReminders: 0,
     renewalReminders: 0,
@@ -48,10 +48,12 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
       data: { status: "EXPIRED" },
     })
   ).count;
-  report.subscriptionsExpired = (
-    await prisma.subscription.updateMany({
-      where: { status: "ACTIVE", endDate: { lt: today } },
-      data: { status: "EXPIRED" },
+  // Recurring services more than 14 days past due with nothing paid go on hold.
+  // (The number of days becomes a setting in the auto-billing phase.)
+  report.servicesOnHold = (
+    await prisma.service.updateMany({
+      where: { status: "ACTIVE", cycle: { not: "ONE_TIME" }, nextDueDate: { lt: addDays(today, -14) } },
+      data: { status: "ON_HOLD" },
     })
   ).count;
 
@@ -92,20 +94,21 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
     else report.errors.push(`Invoice ${inv.number}: ${r.error ?? r.skipped}`);
   }
 
-  // 4. Maintenance renewal reminders (once per period, N days before expiry)
-  const subs = await prisma.subscription.findMany({
+  // 4. Renewal reminders for recurring services (once per period, N days before the due date)
+  const services = await prisma.service.findMany({
     where: {
-      status: { in: ["ACTIVE", "EXPIRED"] },
-      endDate: { lte: addDays(today, s.renewalReminderDays), gte: addDays(today, -7) },
+      status: { in: ["ACTIVE", "ON_HOLD"] },
+      autoRenew: true,
+      nextDueDate: { lte: addDays(today, s.renewalReminderDays), gte: addDays(today, -7) },
       lastReminderAt: null,
       client: { email: { not: null } },
     },
     select: { id: true, name: true },
   });
-  for (const sub of subs) {
-    const r = await emailRenewalReminder(sub.id);
+  for (const svc of services) {
+    const r = await emailRenewalReminder(svc.id);
     if (r.ok) report.renewalReminders++;
-    else report.errors.push(`Subscription ${sub.name}: ${r.error ?? r.skipped}`);
+    else report.errors.push(`Service ${svc.name}: ${r.error ?? r.skipped}`);
   }
 
   // 5. Birthday emails

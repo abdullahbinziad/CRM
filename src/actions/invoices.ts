@@ -6,6 +6,7 @@ import { recalcInvoice } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { emailInvoice, emailPaymentReceipt } from "@/lib/emails";
 import { nextNumber } from "@/lib/numbering";
+import { invoiceLines } from "@/lib/line-items";
 import { computeTotals, parseItems } from "@/lib/totals";
 import { newToken, num, parseDateInput, round2, str } from "@/lib/utils";
 import type { PaymentMethod } from "@/generated/prisma/enums";
@@ -37,6 +38,7 @@ export async function createInvoice(fd: FormData) {
     go(`/invoices/new${f.clientId ? `?clientId=${f.clientId}` : ""}`, { error: "Client, title and at least one line item are required" });
   }
   const brand = await brandFromForm(fd);
+  const lines = await invoiceLines(f.lines, brand.id, f.clientId);
   const number = await nextNumber(brand.invoicePrefix);
   const inv = await prisma.invoice.create({
     data: {
@@ -52,7 +54,7 @@ export async function createInvoice(fd: FormData) {
       subtotal: f.subtotal,
       total: f.total,
       publicToken: newToken(),
-      items: { create: f.lines },
+      items: { create: lines },
     },
   });
   await prisma.client.update({ where: { id: f.clientId }, data: { kind: "CLIENT" } });
@@ -67,6 +69,8 @@ export async function updateInvoice(id: string, fd: FormData) {
   await requireUser();
   const f = parseForm(fd);
   if (!f.clientId || !f.title || f.lines.length === 0) go(`/invoices/${id}/edit`, { error: "Client, title and at least one line item are required" });
+  const current = await prisma.invoice.findUniqueOrThrow({ where: { id }, select: { brandId: true } });
+  const lines = await invoiceLines(f.lines, current.brandId, f.clientId, id);
   await prisma.$transaction([
     prisma.invoiceItem.deleteMany({ where: { invoiceId: id } }),
     prisma.invoice.update({
@@ -81,7 +85,7 @@ export async function updateInvoice(id: string, fd: FormData) {
         taxRate: f.taxRate,
         subtotal: f.subtotal,
         total: f.total,
-        items: { create: f.lines },
+        items: { create: lines },
       },
     }),
   ]);

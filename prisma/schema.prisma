@@ -19,12 +19,12 @@ enum UserRole {
 }
 
 model User {
-  id           String      @id @default(cuid())
+  id           String       @id @default(cuid())
   name         String
-  email        String      @unique
+  email        String       @unique
   passwordHash String
-  role         UserRole    @default(STAFF)
-  createdAt    DateTime    @default(now())
+  role         UserRole     @default(STAFF)
+  createdAt    DateTime     @default(now())
   notes        ClientNote[]
   updateLogs   UpdateLog[]
 }
@@ -63,8 +63,10 @@ model Brand {
   projects      Project[]
   quotations    Quotation[]
   invoices      Invoice[]
-  subscriptions Subscription[]
+  services      Service[]
   emails        EmailLog[]
+  productGroups ProductGroup[]
+  products      Product[]
   posts         Post[]
   campaigns     Campaign[]
 }
@@ -88,32 +90,32 @@ enum LeadStatus {
 }
 
 model Client {
-  id           String     @id @default(cuid())
-  kind         ClientKind @default(LEAD)
-  leadStatus   LeadStatus @default(NEW)
-  name         String
-  company      String?
-  email        String?
-  phone        String?
-  address      String?
-  website      String?
-  source       String?
-  birthday     DateTime?  @db.Date
-  notesText    String?
-  emailOptOut  Boolean    @default(false)
-  portalToken  String     @unique
-  unsubscribeToken String @unique
-  brandId      String?
-  brand        Brand?     @relation(fields: [brandId], references: [id], onDelete: SetNull)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id               String     @id @default(cuid())
+  kind             ClientKind @default(LEAD)
+  leadStatus       LeadStatus @default(NEW)
+  name             String
+  company          String?
+  email            String?
+  phone            String?
+  address          String?
+  website          String?
+  source           String?
+  birthday         DateTime?  @db.Date
+  notesText        String?
+  emailOptOut      Boolean    @default(false)
+  portalToken      String     @unique
+  unsubscribeToken String     @unique
+  brandId          String?
+  brand            Brand?     @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
-  projects      Project[]
-  quotations    Quotation[]
-  invoices      Invoice[]
-  subscriptions Subscription[]
-  notes         ClientNote[]
-  emails        EmailLog[]
+  projects           Project[]
+  quotations         Quotation[]
+  invoices           Invoice[]
+  services           Service[]
+  notes              ClientNote[]
+  emails             EmailLog[]
   campaignRecipients CampaignRecipient[]
 
   @@index([kind])
@@ -141,20 +143,20 @@ enum ProjectType {
 }
 
 model Project {
-  id             String         @id @default(cuid())
+  id             String      @id @default(cuid())
   clientId       String
-  client         Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client         Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
   brandId        String?
-  brand          Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  brand          Brand?      @relation(fields: [brandId], references: [id], onDelete: SetNull)
   name           String
-  type           ProjectType    @default(WEBSITE)
+  type           ProjectType @default(WEBSITE)
   url            String?
   techStack      String?
   currentVersion String?
   description    String?
-  createdAt      DateTime       @default(now())
+  createdAt      DateTime    @default(now())
   updates        UpdateLog[]
-  subscriptions  Subscription[]
+  services       Service[]
 }
 
 enum UpdateType {
@@ -169,8 +171,10 @@ enum UpdateType {
 
 model UpdateLog {
   id              String     @id @default(cuid())
-  projectId       String
-  project         Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId       String?
+  project         Project?   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  serviceId       String?
+  service         Service?   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
   type            UpdateType @default(UPDATE)
   title           String
   description     String?
@@ -225,14 +229,17 @@ model Quotation {
 }
 
 model QuotationItem {
-  id          String    @id @default(cuid())
+  id          String        @id @default(cuid())
   quotationId String
-  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotation   Quotation     @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   description String
-  quantity    Decimal   @default(1) @db.Decimal(10, 2)
-  unitPrice   Decimal   @default(0) @db.Decimal(14, 2)
-  amount      Decimal   @default(0) @db.Decimal(14, 2)
-  position    Int       @default(0)
+  quantity    Decimal       @default(1) @db.Decimal(10, 2)
+  unitPrice   Decimal       @default(0) @db.Decimal(14, 2)
+  amount      Decimal       @default(0) @db.Decimal(14, 2)
+  position    Int           @default(0)
+  productId   String?
+  product     Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  cycle       BillingCycle?
 }
 
 // ---------------------------------------------------------------------------
@@ -249,32 +256,32 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id             String        @id @default(cuid())
-  number         String        @unique
+  id             String          @id @default(cuid())
+  number         String          @unique
   brandId        String
-  brand          Brand         @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  brand          Brand           @relation(fields: [brandId], references: [id], onDelete: Restrict)
   clientId       String
-  client         Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  quotationId    String?       @unique
-  quotation      Quotation?    @relation(fields: [quotationId], references: [id], onDelete: SetNull)
-  subscriptionId String?
-  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  client         Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  quotationId    String?         @unique
+  quotation      Quotation?      @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  serviceId      String?
+  service        Service?        @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   title          String
-  status         InvoiceStatus @default(DRAFT)
-  issueDate      DateTime      @default(now())
+  status         InvoiceStatus   @default(DRAFT)
+  issueDate      DateTime        @default(now())
   dueDate        DateTime?
-  subtotal       Decimal       @default(0) @db.Decimal(14, 2)
-  discount       Decimal       @default(0) @db.Decimal(14, 2)
-  taxRate        Decimal       @default(0) @db.Decimal(5, 2)
-  total          Decimal       @default(0) @db.Decimal(14, 2)
-  amountPaid     Decimal       @default(0) @db.Decimal(14, 2)
+  subtotal       Decimal         @default(0) @db.Decimal(14, 2)
+  discount       Decimal         @default(0) @db.Decimal(14, 2)
+  taxRate        Decimal         @default(0) @db.Decimal(5, 2)
+  total          Decimal         @default(0) @db.Decimal(14, 2)
+  amountPaid     Decimal         @default(0) @db.Decimal(14, 2)
   notes          String?
-  publicToken    String        @unique
+  publicToken    String          @unique
   sentAt         DateTime?
-  reminderCount  Int           @default(0)
+  reminderCount  Int             @default(0)
   lastReminderAt DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   items          InvoiceItem[]
   payments       Payment[]
   onlinePayments OnlinePayment[]
@@ -283,14 +290,21 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id          String  @id @default(cuid())
+  id          String        @id @default(cuid())
   invoiceId   String
-  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice     Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   description String
-  quantity    Decimal @default(1) @db.Decimal(10, 2)
-  unitPrice   Decimal @default(0) @db.Decimal(14, 2)
-  amount      Decimal @default(0) @db.Decimal(14, 2)
-  position    Int     @default(0)
+  quantity    Decimal       @default(1) @db.Decimal(10, 2)
+  unitPrice   Decimal       @default(0) @db.Decimal(14, 2)
+  amount      Decimal       @default(0) @db.Decimal(14, 2)
+  position    Int           @default(0)
+  productId   String?
+  product     Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  serviceId   String?
+  service     Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  cycle       BillingCycle?
+  periodStart DateTime?     @db.Date
+  periodEnd   DateTime?     @db.Date
 }
 
 enum PaymentMethod {
@@ -305,55 +319,140 @@ enum PaymentMethod {
 }
 
 model Payment {
-  id        String        @id @default(cuid())
+  id            String         @id @default(cuid())
   onlinePayment OnlinePayment?
-  invoiceId String
-  invoice   Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  amount    Decimal       @db.Decimal(14, 2)
-  method    PaymentMethod @default(BANK_TRANSFER)
-  reference String?
-  note      String?
-  paidAt    DateTime      @default(now())
-  createdAt DateTime      @default(now())
+  invoiceId     String
+  invoice       Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount        Decimal        @db.Decimal(14, 2)
+  method        PaymentMethod  @default(BANK_TRANSFER)
+  reference     String?
+  note          String?
+  paidAt        DateTime       @default(now())
+  createdAt     DateTime       @default(now())
 }
 
 // ---------------------------------------------------------------------------
-// Maintenance / recurring subscriptions
+// Product catalog and client services
 // ---------------------------------------------------------------------------
 
-enum BillingInterval {
+enum BillingCycle {
+  ONE_TIME
   MONTHLY
   QUARTERLY
   HALF_YEARLY
   YEARLY
 }
 
-enum SubscriptionStatus {
-  ACTIVE
-  PAUSED
-  EXPIRED
-  CANCELLED
+enum BillingType {
+  ONE_TIME
+  RECURRING
 }
 
-model Subscription {
-  id             String             @id @default(cuid())
-  clientId       String
-  client         Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+enum ProductType {
+  MAINTENANCE
+  AD_CAMPAIGN
+  DEVELOPMENT
+  DIGITAL_PRODUCT
+  OTHER
+}
+
+enum ServiceStatus {
+  PENDING
+  ACTIVE
+  ON_HOLD
+  CANCELLED
+  COMPLETED
+}
+
+/**
+ * A heading in a brand's catalog, e.g. "Maintenance" or "Marketing".
+ */
+model ProductGroup {
+  id          String    @id @default(cuid())
+  brandId     String
+  brand       Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  products    Product[]
+}
+
+/**
+ * Something a brand sells. Every product belongs to exactly one brand.
+ */
+model Product {
+  id             String          @id @default(cuid())
   brandId        String
-  brand          Brand              @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  projectId      String?
-  project        Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  brand          Brand           @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  groupId        String?
+  group          ProductGroup?   @relation(fields: [groupId], references: [id], onDelete: SetNull)
   name           String
+  type           ProductType     @default(OTHER)
+  billingType    BillingType     @default(RECURRING)
   description    String?
-  interval       BillingInterval    @default(MONTHLY)
-  price          Decimal            @db.Decimal(14, 2)
-  status         SubscriptionStatus @default(ACTIVE)
-  startDate      DateTime
-  endDate        DateTime
-  lastReminderAt DateTime?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
-  invoices       Invoice[]
+  features       String?
+  taxable        Boolean         @default(true)
+  showInPortal   Boolean         @default(true)
+  archived       Boolean         @default(false)
+  position       Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  prices         ProductPrice[]
+  services       Service[]
+  quotationItems QuotationItem[]
+  invoiceItems   InvoiceItem[]
+}
+
+/**
+ * The price of a product for one billing cycle.
+ */
+model ProductPrice {
+  id        String       @id @default(cuid())
+  productId String
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cycle     BillingCycle
+  price     Decimal      @db.Decimal(14, 2)
+  setupFee  Decimal      @default(0) @db.Decimal(14, 2)
+
+  @@unique([productId, cycle])
+}
+
+/**
+ * A product (or a custom service) that one client has bought.
+ */
+model Service {
+  id                String        @id @default(cuid())
+  clientId          String
+  client            Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  brandId           String
+  brand             Brand         @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  productId         String?
+  product           Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  projectId         String?
+  project           Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name              String
+  description       String?
+  url               String?
+  cycle             BillingCycle  @default(MONTHLY)
+  price             Decimal       @db.Decimal(14, 2)
+  status            ServiceStatus @default(PENDING)
+  startDate         DateTime
+  nextDueDate       DateTime?
+  autoRenew         Boolean       @default(true)
+  adminNotes        String?
+  lastReminderAt    DateTime?
+  cancelRequestedAt DateTime?
+  cancelReason      String?
+  cancelledAt       DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  invoices          Invoice[]
+  invoiceItems      InvoiceItem[]
+  updates           UpdateLog[]
+
+  @@index([status, nextDueDate])
 }
 
 // ---------------------------------------------------------------------------
@@ -484,20 +583,20 @@ enum CampaignStatus {
 }
 
 model Campaign {
-  id          String              @id @default(cuid())
-  brandId     String
-  brand       Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  subject     String
-  body        String
-  postId      String?
-  post        Post?               @relation(fields: [postId], references: [id], onDelete: SetNull)
-  audience    CampaignAudience    @default(ALL)
-  scope       CampaignScope       @default(BRAND)
-  status      CampaignStatus      @default(DRAFT)
-  sentAt      DateTime?
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  recipients  CampaignRecipient[]
+  id         String              @id @default(cuid())
+  brandId    String
+  brand      Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  subject    String
+  body       String
+  postId     String?
+  post       Post?               @relation(fields: [postId], references: [id], onDelete: SetNull)
+  audience   CampaignAudience    @default(ALL)
+  scope      CampaignScope       @default(BRAND)
+  status     CampaignStatus      @default(DRAFT)
+  sentAt     DateTime?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  recipients CampaignRecipient[]
 }
 
 enum RecipientStatus {

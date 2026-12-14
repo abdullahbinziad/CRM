@@ -1,6 +1,8 @@
-import { BrandField } from "@/components/BrandField";
-import { LineItemsEditor } from "@/components/LineItemsEditor";
-import { SubmitButton } from "@/components/client-bits";
+import type { ProductOption } from "@/features/catalog/queries";
+import type { BillingCycle } from "@/generated/prisma/enums";
+import { BrandField } from "@/components/brand/brand-field";
+import { LineItemsEditor } from "@/components/documents/line-items-editor";
+import { SubmitButton } from "@/components/ui";
 import { Field } from "@/components/ui";
 import { addDays, num, toDateInput } from "@/lib/utils";
 
@@ -12,7 +14,7 @@ type Inv = {
   notes: string | null;
   discount: unknown;
   taxRate: unknown;
-  items: { description: string; quantity: unknown; unitPrice: unknown }[];
+  items: { description: string; quantity: unknown; unitPrice: unknown; productId: string | null; cycle: BillingCycle | null; serviceId?: string | null }[];
 };
 
 export function InvoiceForm({
@@ -25,6 +27,7 @@ export function InvoiceForm({
   isNew,
   brands,
   brandId,
+  products,
 }: {
   action: (fd: FormData) => Promise<void>;
   clients: { id: string; name: string; company: string | null }[];
@@ -35,6 +38,7 @@ export function InvoiceForm({
   isNew?: boolean;
   brands: { id: string; name: string }[];
   brandId: string;
+  products?: ProductOption[];
 }) {
   return (
     <form action={action} className="card space-y-6 p-6">
@@ -60,7 +64,8 @@ export function InvoiceForm({
       </div>
       <LineItemsEditor
         currency={currency}
-        initialItems={invoice?.items.map((i) => ({ description: i.description, quantity: num(i.quantity as number), unitPrice: num(i.unitPrice as number) }))}
+        initialItems={invoice?.items.map((i) => ({ description: i.description, quantity: num(i.quantity as number), unitPrice: num(i.unitPrice as number), productId: i.productId, cycle: i.cycle, serviceId: i.serviceId ?? null }))}
+        products={products}
         initialDiscount={invoice ? num(invoice.discount as number) : 0}
         initialTaxRate={invoice ? num(invoice.taxRate as number) : defaultTaxRate}
       />

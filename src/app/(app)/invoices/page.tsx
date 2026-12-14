@@ -64,8 +64,8 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                   <td><Link href={`/invoices/${i.id}`} className="link">{i.number}</Link></td>
                   <td><Link href={`/clients/${i.clientId}`} className="hover:underline">{i.client.name}</Link></td>
                   <td>{i.title}</td>
-                  {!active && <td className="text-slate-500">{i.brand.name}</td>}
-                  <td className="text-slate-500">{formatDate(i.dueDate)}</td>
+                  {!active && <td className="text-zinc-500">{i.brand.name}</td>}
+                  <td className="text-zinc-500">{formatDate(i.dueDate)}</td>
                   <td className="text-right">{formatMoney(i.total, sym)}</td>
                   <td className="text-right font-medium">{i.status === "CANCELLED" ? "—" : formatMoney(num(i.total) - num(i.amountPaid), sym)}</td>
                   <td className="text-right"><Badge value={i.status} /></td>

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { deleteCampaign, sendCampaign, sendTest, updateCampaign } from "@/actions/newsletters";
-import { SubmitButton } from "@/components/client-bits";
+import { SubmitButton } from "@/components/ui";
 import { Badge, PageHeader, Section } from "@/components/ui";
 import { getBrand, listBrands } from "@/lib/brand";
 import { prisma } from "@/lib/db";
@@ -47,13 +47,13 @@ export default async function CampaignPage({ params }: PageProps<"/newsletters/[
           ) : (
             <Section title="Delivery">
               <div className="grid grid-cols-3 gap-4 p-4 text-center">
-                <div><div className="text-2xl font-semibold text-emerald-600">{count("SENT")}</div><div className="text-xs text-slate-500">Sent</div></div>
-                <div><div className="text-2xl font-semibold text-amber-600">{count("PENDING")}</div><div className="text-xs text-slate-500">Waiting</div></div>
-                <div><div className="text-2xl font-semibold text-red-600">{count("FAILED")}</div><div className="text-xs text-slate-500">Failed / skipped</div></div>
+                <div><div className="text-2xl font-semibold text-emerald-600">{count("SENT")}</div><div className="text-xs text-zinc-500">Sent</div></div>
+                <div><div className="text-2xl font-semibold text-amber-600">{count("PENDING")}</div><div className="text-xs text-zinc-500">Waiting</div></div>
+                <div><div className="text-2xl font-semibold text-red-600">{count("FAILED")}</div><div className="text-xs text-zinc-500">Failed / skipped</div></div>
               </div>
-              {c.sentAt && <p className="px-4 pb-4 text-sm text-slate-500">Finished {formatDate(c.sentAt)}</p>}
+              {c.sentAt && <p className="px-4 pb-4 text-sm text-zinc-500">Finished {formatDate(c.sentAt)}</p>}
               {failed.length > 0 && (
-                <ul className="divide-y divide-slate-100 border-t border-slate-100 text-sm">
+                <ul className="divide-y divide-zinc-100 border-t border-zinc-100 text-sm">
                   {failed.map((f) => <li key={f.id} className="p-3"><span className="font-medium">{f.email}</span> <span className="text-xs text-red-600">{f.error}</span></li>)}
                 </ul>
               )}

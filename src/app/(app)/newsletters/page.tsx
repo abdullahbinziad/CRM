@@ -34,10 +34,10 @@ export default async function NewslettersPage() {
               {campaigns.map((c) => (
                 <tr key={c.id}>
                   <td><Link href={`/newsletters/${c.id}`} className="link">{c.subject}</Link></td>
-                  {!active && <td className="text-slate-500">{c.brand.name}</td>}
-                  <td className="text-slate-500">{c.audience === "ALL" ? "Clients & leads" : c.audience === "CLIENTS" ? "Clients" : "Leads"}{c.scope === "GROUP" ? " (group)" : ""}</td>
-                  <td className="text-slate-500">{c.status === "DRAFT" ? "—" : `${sentOf(c.id)} / ${c._count.recipients}`}</td>
-                  <td className="text-slate-500">{formatDate(c.sentAt ?? c.createdAt)}</td>
+                  {!active && <td className="text-zinc-500">{c.brand.name}</td>}
+                  <td className="text-zinc-500">{c.audience === "ALL" ? "Clients & leads" : c.audience === "CLIENTS" ? "Clients" : "Leads"}{c.scope === "GROUP" ? " (group)" : ""}</td>
+                  <td className="text-zinc-500">{c.status === "DRAFT" ? "—" : `${sentOf(c.id)} / ${c._count.recipients}`}</td>
+                  <td className="text-zinc-500">{formatDate(c.sentAt ?? c.createdAt)}</td>
                   <td className="text-right"><Badge value={c.status === "SENDING" ? "PARTIAL" : c.status === "SENT" ? "PAID" : "DRAFT"} label={c.status.charAt(0) + c.status.slice(1).toLowerCase()} /></td>
                 </tr>
               ))}
