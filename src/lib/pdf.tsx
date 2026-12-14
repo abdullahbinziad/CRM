@@ -1,21 +1,35 @@
 import "server-only";
-import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import path from "node:path";
+import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "./db";
 import { formatDate, humanize, num } from "./utils";
 
-// The built-in PDF fonts have no "৳" glyph, so money is written as "BDT 1,000.00".
+// The built-in PDF fonts only cover Latin, so every PDF uses Hind Siliguri
+// (OFL, assets/fonts): it covers Latin, Bangla and "৳", and its Bangla
+// conjuncts shape correctly in react-pdf (Noto Sans Bengali's do not).
+const fontDir = path.join(process.cwd(), "assets", "fonts");
+Font.register({
+  family: "HindSiliguri",
+  fonts: [
+    { src: path.join(fontDir, "HindSiliguri-Regular.ttf"), fontWeight: "normal" },
+    { src: path.join(fontDir, "HindSiliguri-SemiBold.ttf"), fontWeight: "bold" },
+  ],
+});
+// Bangla words should not be split with hyphens.
+Font.registerHyphenationCallback((word) => [word]);
+const FONT = "HindSiliguri";
+
 function money(value: unknown, symbol: string) {
-  const s = symbol === "৳" ? "BDT " : symbol;
-  return `${s}${num(value as number).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${symbol}${num(value as number).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", color: "#1e293b" },
+  page: { padding: 40, fontSize: 10, fontFamily: FONT, color: "#1e293b" },
   row: { flexDirection: "row", justifyContent: "space-between" },
   muted: { color: "#64748b" },
-  h1: { fontSize: 20, fontFamily: "Helvetica-Bold", textAlign: "right" },
-  label: { fontSize: 8, color: "#64748b", textTransform: "uppercase", marginBottom: 3, fontFamily: "Helvetica-Bold" },
-  th: { fontSize: 8, color: "#64748b", fontFamily: "Helvetica-Bold", textTransform: "uppercase" },
+  h1: { fontSize: 20, fontWeight: "bold", textAlign: "right" },
+  label: { fontSize: 8, color: "#64748b", textTransform: "uppercase", marginBottom: 3, fontWeight: "bold" },
+  th: { fontSize: 8, color: "#64748b", fontWeight: "bold", textTransform: "uppercase" },
   tableRow: { flexDirection: "row", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" },
   cDesc: { flex: 5 },
   cNum: { flex: 1.2, textAlign: "right" },
@@ -71,9 +85,9 @@ function Doc({ d }: { d: DocData }) {
               // eslint-disable-next-line jsx-a11y/alt-text
               <Image src={logoSrc} style={{ maxHeight: 48, maxWidth: 180, objectFit: "contain", marginBottom: 6 }} />
             ) : (
-              <Text style={{ fontSize: 16, fontFamily: "Helvetica-Bold", color, marginBottom: 4 }}>{d.brand.name}</Text>
+              <Text style={{ fontSize: 16, fontWeight: "bold", color, marginBottom: 4 }}>{d.brand.name}</Text>
             )}
-            {logoSrc && <Text style={{ fontFamily: "Helvetica-Bold" }}>{d.brand.name}</Text>}
+            {logoSrc && <Text style={{ fontWeight: "bold" }}>{d.brand.name}</Text>}
             {[d.brand.address, d.brand.phone, d.brand.email, d.brand.website].filter(Boolean).map((l, i) => (
               <Text key={i} style={styles.muted}>{l}</Text>
             ))}
@@ -81,14 +95,14 @@ function Doc({ d }: { d: DocData }) {
           <View>
             <Text style={[styles.h1, { color }]}>{d.kind}</Text>
             <Text style={[styles.muted, { textAlign: "right", marginTop: 2 }]}>{d.number}</Text>
-            <Text style={{ textAlign: "right", marginTop: 4, fontFamily: "Helvetica-Bold" }}>{humanize(d.status)}</Text>
+            <Text style={{ textAlign: "right", marginTop: 4, fontWeight: "bold" }}>{humanize(d.status)}</Text>
           </View>
         </View>
 
         <View style={[styles.row, { marginVertical: 18 }]}>
           <View style={{ maxWidth: 260 }}>
             <Text style={styles.label}>{d.kind === "INVOICE" ? "Bill to" : "Prepared for"}</Text>
-            <Text style={{ fontFamily: "Helvetica-Bold" }}>{d.client.name}</Text>
+            <Text style={{ fontWeight: "bold" }}>{d.client.name}</Text>
             {[d.client.company, d.client.address, d.client.email, d.client.phone].filter(Boolean).map((l, i) => (
               <Text key={i} style={styles.muted}>{l}</Text>
             ))}
@@ -96,7 +110,7 @@ function Doc({ d }: { d: DocData }) {
           <View style={{ alignItems: "flex-end" }}>
             <Text>Issue date: {formatDate(d.issueDate)}</Text>
             {d.dueOrValid && <Text>{d.kind === "INVOICE" ? "Due date" : "Valid until"}: {formatDate(d.dueOrValid)}</Text>}
-            <Text style={{ marginTop: 4, fontFamily: "Helvetica-Bold" }}>{d.title}</Text>
+            <Text style={{ marginTop: 4, fontWeight: "bold" }}>{d.title}</Text>
           </View>
         </View>
 
@@ -120,15 +134,15 @@ function Doc({ d }: { d: DocData }) {
           {discount > 0 && <View style={styles.totalLine}><Text style={styles.muted}>Discount</Text><Text>- {money(discount, sym)}</Text></View>}
           {taxRate > 0 && <View style={styles.totalLine}><Text style={styles.muted}>VAT / Tax ({taxRate}%)</Text><Text>{money(tax, sym)}</Text></View>}
           <View style={[styles.totalLine, { borderTopWidth: 1, borderTopColor: "#cbd5e1", marginTop: 4, paddingTop: 4 }]}>
-            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 12 }}>Total</Text>
-            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 12 }}>{money(total, sym)}</Text>
+            <Text style={{ fontWeight: "bold", fontSize: 12 }}>Total</Text>
+            <Text style={{ fontWeight: "bold", fontSize: 12 }}>{money(total, sym)}</Text>
           </View>
           {paid !== null && (
             <>
               <View style={styles.totalLine}><Text style={styles.muted}>Paid</Text><Text>{money(paid, sym)}</Text></View>
               <View style={[styles.totalLine, { backgroundColor: "#f1f5f9", padding: 5, marginTop: 2 }]}>
-                <Text style={{ fontFamily: "Helvetica-Bold" }}>Balance due</Text>
-                <Text style={{ fontFamily: "Helvetica-Bold" }}>{money(Math.max(0, total - paid), sym)}</Text>
+                <Text style={{ fontWeight: "bold" }}>Balance due</Text>
+                <Text style={{ fontWeight: "bold" }}>{money(Math.max(0, total - paid), sym)}</Text>
               </View>
             </>
           )}
