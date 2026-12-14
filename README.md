@@ -18,7 +18,7 @@ recurring maintenance plans, a client-facing update log and portal, and automati
 - **Services**: what each client has bought, from a product or custom. Tracks status (pending, active, on hold, completed, cancelled) and the next due date. "Create renewal invoice" bills the next period once; paying it moves the due date forward. Maintenance services carry their own update log.
 - **Update log**: record every update and version upgrade on a client's website or software; choose what the client can see.
 - **Client portal with login** (`/portal`): the team invites a client from the client's page; the client sets a password from the email (or signs in with a one-time email link, or resets a forgotten password). Each client sees only their own services, renewal dates and update logs, invoices, quotations and proposals. Clients can **order services** from the brand's catalog (products marked "Show in portal"), **pay several invoices of one brand in one SSLCommerz checkout**, and **request cancellation** (now or at the end of the paid period), which the team approves or dismisses on the service page (unpaid invoices of a cancelled service are cancelled with it). Turning portal access off signs the client out everywhere. Single-document links (`/i/`, `/q/`, `/p/`) still work without a login.
-- **Emails**: quotation, invoice, payment receipt, portal invite and sign-in links. **Automations** (daily cron): follow-ups for quotations that weren't accepted, payment reminders, renewal reminders before a plan expires, birthday wishes, and marking invoices overdue. Every email is recorded in the email log.
+- **Emails**: quotation, invoice, payment receipt, portal invite and sign-in links. **Automations** (daily cron): renewal invoices created and emailed a set number of days before each recurring service's due date (one per period), unpaid services put on hold a set number of days after the due date (with an email; paying makes them active again), follow-ups for quotations that weren't accepted, payment reminders, renewal reminders before a plan expires, birthday wishes, and marking invoices overdue. Every email is recorded in the email log.
 
 Next ideas: manual payment submission by clients (bKash TrxID upload), Bangla UI, task/ticket tracking.
 
@@ -61,7 +61,7 @@ cron service, for example:
 curl -H "Authorization: Bearer $CRON_SECRET" https://crm.example.com/api/cron/daily
 ```
 
-Admins can also press **Run automations now** in Settings.
+Admins can also press **Run automations now** in Settings. The billing automation (renewal invoice lead days, on-hold days, both can be turned off) is configured in **Settings → Billing automation**.
 
 ## Deploying on Dokploy
 

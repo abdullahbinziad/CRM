@@ -13,6 +13,11 @@ export async function saveSettings(fd: FormData) {
     const n = Math.floor(num(str(fd.get(k)) ?? d));
     return n > 0 ? n : d;
   };
+  /** Like int, but 0 is allowed (e.g. "invoice on the due date"). Capped at a year. */
+  const days = (k: string, d: number) => {
+    const n = Math.floor(num(str(fd.get(k)) ?? d));
+    return Number.isFinite(n) && n >= 0 ? Math.min(n, 365) : d;
+  };
   await prisma.settings.upsert({
     where: { id: 1 },
     create: { id: 1 },
@@ -26,6 +31,10 @@ export async function saveSettings(fd: FormData) {
       invoiceMaxReminders: int("invoiceMaxReminders", 3),
       renewalReminderDays: int("renewalReminderDays", 7),
       birthdayEmailsEnabled: fd.get("birthdayEmailsEnabled") === "on",
+      autoRenewalInvoices: fd.get("autoRenewalInvoices") === "on",
+      renewalInvoiceDays: days("renewalInvoiceDays", 7),
+      autoSuspend: fd.get("autoSuspend") === "on",
+      suspendAfterDays: days("suspendAfterDays", 7),
     },
   });
   go("/settings", { ok: "Settings saved" });
@@ -55,6 +64,6 @@ export async function removeTeamMember(id: string) {
 export async function runAutomationsNow() {
   await requireAdmin();
   const r = await runDailyAutomations();
-  const summary = `Automations ran: ${r.quoteFollowUps} quote follow-ups, ${r.proposalFollowUps} proposal follow-ups, ${r.paymentReminders} payment reminders, ${r.renewalReminders} renewal reminders, ${r.birthdayEmails} birthday emails, ${r.invoicesMarkedOverdue} invoices marked overdue.`;
+  const summary = `Automations ran: ${r.renewalInvoices} renewal invoices, ${r.servicesOnHold} services put on hold, ${r.quoteFollowUps} quote follow-ups, ${r.proposalFollowUps} proposal follow-ups, ${r.paymentReminders} payment reminders, ${r.renewalReminders} renewal reminders, ${r.birthdayEmails} birthday emails, ${r.invoicesMarkedOverdue} invoices marked overdue.`;
   go("/settings", r.errors.length ? { error: `${summary} Problems: ${r.errors.slice(0, 3).join("; ")}` } : { ok: summary });
 }

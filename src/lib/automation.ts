@@ -1,6 +1,7 @@
 import { prisma } from "./db";
 import { emailProposal } from "@/features/proposals/email";
-import { emailBirthday, emailInvoice, emailQuotation, emailRenewalReminder } from "./emails";
+import { createRenewalInvoice } from "@/features/services/billing";
+import { emailBirthday, emailInvoice, emailQuotation, emailRenewalReminder, emailServiceSuspended } from "./emails";
 import { deliverPendingCampaigns } from "./newsletter";
 import { getSettings } from "./settings";
 import { addDays, startOfDay } from "./utils";
@@ -11,6 +12,7 @@ export type AutomationReport = {
   proposalFollowUps: number;
   servicesCancelled: number;
   servicesOnHold: number;
+  renewalInvoices: number;
   quoteFollowUps: number;
   paymentReminders: number;
   renewalReminders: number;
@@ -31,6 +33,7 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
     proposalFollowUps: 0,
     servicesCancelled: 0,
     servicesOnHold: 0,
+    renewalInvoices: 0,
     quoteFollowUps: 0,
     paymentReminders: 0,
     renewalReminders: 0,
@@ -53,22 +56,58 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
       data: { status: "EXPIRED" },
     })
   ).count;
-  // Recurring services more than 14 days past due with nothing paid go on hold.
-  // (The number of days becomes a setting in the auto-billing phase.)
-  report.servicesOnHold = (
-    await prisma.service.updateMany({
-      where: { status: "ACTIVE", cycle: { not: "ONE_TIME" }, nextDueDate: { lt: addDays(today, -14) } },
-      data: { status: "ON_HOLD" },
-    })
-  ).count;
-
-  // 1c. Approved "cancel at end of period" requests take effect on the due date.
+  // 1b. Approved "cancel at end of period" requests take effect on the due date.
   report.servicesCancelled = (
     await prisma.service.updateMany({
       where: { status: { in: ["ACTIVE", "ON_HOLD"] }, autoRenew: false, cancelRequestedAt: { not: null }, nextDueDate: { lte: today } },
       data: { status: "CANCELLED", cancelledAt: now },
     })
   ).count;
+
+  // 1c. Unpaid renewals: a recurring service whose due date passed more than
+  // N days ago goes on hold (paying the invoice makes it active again).
+  if (s.autoSuspend) {
+    const overdue = await prisma.service.findMany({
+      where: { status: "ACTIVE", autoRenew: true, cycle: { not: "ONE_TIME" }, nextDueDate: { lt: addDays(today, -s.suspendAfterDays) } },
+      select: { id: true, name: true },
+    });
+    for (const svc of overdue) {
+      await prisma.service.update({ where: { id: svc.id }, data: { status: "ON_HOLD" } });
+      report.servicesOnHold++;
+      const r = await emailServiceSuspended(svc.id);
+      if (!r.ok && !r.skipped) report.errors.push(`On hold ${svc.name}: ${r.error}`);
+    }
+  }
+
+  // 1d. Renewal invoices: one per period, created and emailed N days before the due date.
+  const invoicedNow = new Set<string>();
+  if (s.autoRenewalInvoices) {
+    const due = await prisma.service.findMany({
+      where: {
+        status: { in: ["ACTIVE", "ON_HOLD"] },
+        autoRenew: true,
+        cycle: { not: "ONE_TIME" },
+        cancelRequestedAt: null,
+        nextDueDate: { lte: addDays(today, s.renewalInvoiceDays) },
+        brand: { archived: false },
+      },
+      select: { id: true, name: true },
+    });
+    for (const svc of due) {
+      try {
+        const { invoice, created } = await createRenewalInvoice(svc.id);
+        if (!created) continue;
+        invoicedNow.add(svc.id);
+        report.renewalInvoices++;
+        // Open for payment in the portal even when the client has no email address.
+        await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "SENT", sentAt: now } });
+        const r = await emailInvoice(invoice.id);
+        if (!r.ok && !r.skipped) report.errors.push(`Renewal invoice ${invoice.number}: ${r.error}`);
+      } catch (e) {
+        report.errors.push(`Renewal ${svc.name}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
 
   // 2. Follow-ups for quotations that were sent but not accepted
   const followUpCutoff = addDays(now, -s.quoteFollowUpDays);
@@ -127,7 +166,9 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
     else report.errors.push(`Invoice ${inv.number}: ${r.error ?? r.skipped}`);
   }
 
-  // 4. Renewal reminders for recurring services (once per period, N days before the due date)
+  // 4. Renewal reminders for recurring services (once per period, N days before
+  // the due date). Skipped when the period already has an invoice: the
+  // invoice email and payment reminders cover it.
   const services = await prisma.service.findMany({
     where: {
       status: { in: ["ACTIVE", "ON_HOLD"] },
@@ -136,9 +177,16 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
       lastReminderAt: null,
       client: { email: { not: null } },
     },
-    select: { id: true, name: true },
+    select: { id: true, name: true, nextDueDate: true },
   });
-  for (const svc of services) {
+  const billed = await prisma.invoiceItem.findMany({
+    where: { serviceId: { in: services.map((x) => x.id) }, invoice: { status: { not: "CANCELLED" } }, periodStart: { not: null } },
+    select: { serviceId: true, periodStart: true },
+  });
+  const hasInvoice = (svc: (typeof services)[number]) =>
+    invoicedNow.has(svc.id) ||
+    billed.some((b) => b.serviceId === svc.id && svc.nextDueDate && b.periodStart!.getTime() === startOfDay(svc.nextDueDate).getTime());
+  for (const svc of services.filter((x) => !hasInvoice(x))) {
     const r = await emailRenewalReminder(svc.id);
     if (r.ok) report.renewalReminders++;
     else report.errors.push(`Service ${svc.name}: ${r.error ?? r.skipped}`);

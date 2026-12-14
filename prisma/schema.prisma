@@ -492,6 +492,7 @@ enum EmailType {
   PAYMENT_REMINDER
   PAYMENT_RECEIPT
   RENEWAL_REMINDER
+  SERVICE_SUSPENDED
   BIRTHDAY
   PORTAL_LINK
   NEWSLETTER
@@ -532,6 +533,12 @@ model Settings {
   invoiceMaxReminders   Int     @default(3)
   renewalReminderDays   Int     @default(7)
   birthdayEmailsEnabled Boolean @default(true)
+  /// Billing automation: create and email each renewal invoice this many days before the service's due date.
+  autoRenewalInvoices   Boolean @default(true)
+  renewalInvoiceDays    Int     @default(7)
+  /// Put a recurring service ON_HOLD when its due date passed this many days ago without payment.
+  autoSuspend           Boolean @default(true)
+  suspendAfterDays      Int     @default(7)
 }
 
 model Counter {

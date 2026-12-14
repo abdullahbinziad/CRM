@@ -30,6 +30,28 @@ export default async function SettingsPage() {
               </div>
             </div>
             <div>
+              <h2 className="font-semibold">Billing automation</h2>
+              <p className="mb-3 mt-1 text-sm text-zinc-500">Runs every day for recurring services that renew automatically. Paying a renewal invoice moves the due date forward and makes an on-hold service active again.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-3 rounded-xl border border-zinc-200 p-4">
+                  <label className="flex items-center gap-2 text-sm font-medium text-zinc-800">
+                    <input type="checkbox" name="autoRenewalInvoices" defaultChecked={s.autoRenewalInvoices} className="size-4 accent-brand-600" /> Create renewal invoices automatically
+                  </label>
+                  <Field label="Days before the due date" hint="The invoice is created and emailed then. 0 = on the due date. Never twice for one period.">
+                    <input name="renewalInvoiceDays" type="number" min="0" max="365" className="input" defaultValue={s.renewalInvoiceDays} />
+                  </Field>
+                </div>
+                <div className="space-y-3 rounded-xl border border-zinc-200 p-4">
+                  <label className="flex items-center gap-2 text-sm font-medium text-zinc-800">
+                    <input type="checkbox" name="autoSuspend" defaultChecked={s.autoSuspend} className="size-4 accent-brand-600" /> Put unpaid services on hold
+                  </label>
+                  <Field label="Days unpaid after the due date" hint="The client gets an email and can pay from the portal.">
+                    <input name="suspendAfterDays" type="number" min="0" max="365" className="input" defaultValue={s.suspendAfterDays} />
+                  </Field>
+                </div>
+              </div>
+            </div>
+            <div>
               <h2 className="mb-3 font-semibold">Automatic emails</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Quote follow-up every (days)"><input name="quoteFollowUpDays" type="number" min="1" className="input" defaultValue={s.quoteFollowUpDays} /></Field>
@@ -38,7 +60,7 @@ export default async function SettingsPage() {
                 <Field label="Max follow-ups per proposal"><input name="proposalMaxFollowUps" type="number" min="1" className="input" defaultValue={s.proposalMaxFollowUps} /></Field>
                 <Field label="Payment reminder every (days)"><input name="invoiceReminderDays" type="number" min="1" className="input" defaultValue={s.invoiceReminderDays} /></Field>
                 <Field label="Max reminders per invoice"><input name="invoiceMaxReminders" type="number" min="1" className="input" defaultValue={s.invoiceMaxReminders} /></Field>
-                <Field label="Renewal reminder (days before expiry)"><input name="renewalReminderDays" type="number" min="1" className="input" defaultValue={s.renewalReminderDays} /></Field>
+                <Field label="Renewal reminder (days before expiry)" hint="Skipped once the period has an invoice"><input name="renewalReminderDays" type="number" min="1" className="input" defaultValue={s.renewalReminderDays} /></Field>
                 <label className="flex items-center gap-2 self-end pb-2 text-sm text-zinc-600">
                   <input type="checkbox" name="birthdayEmailsEnabled" defaultChecked={s.birthdayEmailsEnabled} /> Send birthday wishes
                 </label>
