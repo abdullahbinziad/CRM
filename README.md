@@ -49,7 +49,37 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://crm.example.com/api/cron/da
 
 Admins can also press **Run automations now** in Settings.
 
-## Deploying
+## Deploying on Dokploy
+
+The repo ships a `Dockerfile` and a `docker-compose.yml` with three services: `app` (the CRM),
+`db` (PostgreSQL 16 with a persistent volume) and `cron` (calls the daily automations).
+On every start the app applies database migrations and makes sure the admin user exists.
+
+1. In Dokploy, create a project, then **Create Service → Compose**.
+2. Provider: GitHub (or Git), repository `abdullahbinziad/CRM`, branch `main`, compose path `./docker-compose.yml`.
+3. **Environment** tab: paste and fill these:
+   ```
+   POSTGRES_PASSWORD=<long random password>
+   AUTH_SECRET=<openssl rand -base64 48>
+   CRON_SECRET=<another random string>
+   APP_URL=https://crm.yourdomain.com
+   ADMIN_EMAIL=you@yourdomain.com
+   ADMIN_PASSWORD=<your login password>
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=you@yourdomain.com
+   SMTP_PASS=<app password>
+   MAIL_FROM=Flexi Technology <you@yourdomain.com>
+   CRON_TIME=03:00
+   ```
+4. **Domains** tab: add `crm.yourdomain.com`, service `app`, port `3000`, HTTPS on (Let's Encrypt).
+   Point the domain's DNS A record to the Dokploy server's IP.
+5. Press **Deploy**. Open the domain and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+Changing `ADMIN_PASSWORD` later does not change an existing user's password; add new team members
+from Settings. Use an HTTPS domain: the login cookie is marked secure when `APP_URL` starts with `https://`.
+
+## Deploying elsewhere
 
 Any Node.js host with PostgreSQL works (Vercel + Neon/Supabase, Railway, a VPS with PM2, ...):
 
