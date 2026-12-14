@@ -1,6 +1,16 @@
+import type { BillingCycle } from "@/generated/prisma/enums";
+import { BILLING_CYCLES } from "./billing-cycle";
 import { round2 } from "./utils";
 
-export type LineItemInput = { description: string; quantity: number; unitPrice: number };
+export type LineItemInput = {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  productId: string | null;
+  cycle: BillingCycle | null;
+  /** Invoice lines only: the service this line bills (kept when an invoice is edited). */
+  serviceId: string | null;
+};
 
 export function computeTotals(items: LineItemInput[], discount: number, taxRate: number) {
   const lines = items.map((it, i) => ({
@@ -9,6 +19,9 @@ export function computeTotals(items: LineItemInput[], discount: number, taxRate:
     unitPrice: round2(it.unitPrice),
     amount: round2(it.quantity * it.unitPrice),
     position: i,
+    productId: it.productId,
+    cycle: it.cycle,
+    serviceId: it.serviceId,
   }));
   const subtotal = round2(lines.reduce((s, l) => s + l.amount, 0));
   const afterDiscount = Math.max(0, subtotal - discount);
@@ -27,6 +40,9 @@ export function parseItems(raw: FormDataEntryValue | null): LineItemInput[] {
         description: String(r?.description ?? "").trim(),
         quantity: Number(r?.quantity ?? 0),
         unitPrice: Number(r?.unitPrice ?? 0),
+        productId: typeof r?.productId === "string" && r.productId ? r.productId : null,
+        cycle: BILLING_CYCLES.includes(r?.cycle) ? (r.cycle as BillingCycle) : null,
+        serviceId: typeof r?.serviceId === "string" && r.serviceId ? r.serviceId : null,
       }))
       .filter((r) => r.description && Number.isFinite(r.quantity) && Number.isFinite(r.unitPrice));
   } catch {

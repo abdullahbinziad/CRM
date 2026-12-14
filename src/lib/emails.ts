@@ -153,30 +153,31 @@ export async function emailPaymentReceipt(paymentId: string): Promise<Result> {
   });
 }
 
-export async function emailRenewalReminder(subscriptionId: string): Promise<Result> {
-  const sub = await prisma.subscription.findUniqueOrThrow({ where: { id: subscriptionId }, include: { client: true, project: true } });
-  const brand = await getBrand(sub.brandId);
-  if (!sub.client.email) return { ok: false, skipped: "Client has no email address" };
-  const days = daysBetween(new Date(), sub.endDate);
+export async function emailRenewalReminder(serviceId: string): Promise<Result> {
+  const svc = await prisma.service.findUniqueOrThrow({ where: { id: serviceId }, include: { client: true, project: true } });
+  const brand = await getBrand(svc.brandId);
+  if (!svc.client.email) return { ok: false, skipped: "Client has no email address" };
+  if (!svc.nextDueDate) return { ok: false, skipped: "This service has no due date" };
+  const days = daysBetween(new Date(), svc.nextDueDate);
   const html = layout(brand, {
-    heading: "Your maintenance plan is ending soon",
+    heading: days > 0 ? "Your service renews soon" : "Your service is due for renewal",
     paragraphs: [
-      `Hi ${sub.client.name},`,
-      `Your "${sub.name}"${sub.project ? ` plan for ${sub.project.name}` : " plan"} ${days > 0 ? `expires in ${days} day${days === 1 ? "" : "s"}` : "has expired"} (${formatDate(sub.endDate)}).`,
-      `Renewing keeps your updates, security patches and support running without interruption. Reply to this email and we'll send the renewal invoice.`,
+      `Hi ${svc.client.name},`,
+      `Your "${svc.name}"${svc.project ? ` service for ${svc.project.name}` : " service"} ${days > 0 ? `renews in ${days} day${days === 1 ? "" : "s"}` : "is due"} (${formatDate(svc.nextDueDate)}).`,
+      `Renewing keeps everything running without interruption. You can see your services and pay invoices in your client portal.`,
     ],
-    button: { label: "Open your client portal", url: appUrl(`/portal/${sub.client.portalToken}`) },
+    button: { label: "Open your client portal", url: appUrl(`/portal/${svc.client.portalToken}`) },
   });
   const res = await sendEmail({
     ...brandSender(brand),
-    to: sub.client.email,
-    subject: `Maintenance renewal: ${sub.name} ${days > 0 ? `expires on ${formatDate(sub.endDate)}` : "has expired"}`,
+    to: svc.client.email,
+    subject: `Renewal: ${svc.name} ${days > 0 ? `is due on ${formatDate(svc.nextDueDate)}` : "is due"}`,
     html,
     type: "RENEWAL_REMINDER",
-    clientId: sub.clientId,
-    relatedId: sub.id,
+    clientId: svc.clientId,
+    relatedId: svc.id,
   });
-  if (res.ok) await prisma.subscription.update({ where: { id: sub.id }, data: { lastReminderAt: new Date() } });
+  if (res.ok) await prisma.service.update({ where: { id: svc.id }, data: { lastReminderAt: new Date() } });
   return res;
 }
 

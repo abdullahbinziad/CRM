@@ -6,6 +6,7 @@ import { convertQuotationToInvoice } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { emailQuotation } from "@/lib/emails";
 import { nextNumber } from "@/lib/numbering";
+import { quotationLines } from "@/lib/line-items";
 import { computeTotals, parseItems } from "@/lib/totals";
 import { newToken, num, parseDateInput, str } from "@/lib/utils";
 import { emailMsg, go } from "./helpers";
@@ -36,6 +37,7 @@ export async function createQuotation(fd: FormData) {
     go(`/quotations/new${f.clientId ? `?clientId=${f.clientId}` : ""}`, { error: "Client, title and at least one line item are required" });
   }
   const brand = await brandFromForm(fd);
+  const lines = await quotationLines(f.lines, brand.id);
   const number = await nextNumber(brand.quotePrefix);
   const q = await prisma.quotation.create({
     data: {
@@ -51,7 +53,7 @@ export async function createQuotation(fd: FormData) {
       subtotal: f.subtotal,
       total: f.total,
       publicToken: newToken(),
-      items: { create: f.lines },
+      items: { create: lines },
     },
   });
   if (fd.get("sendNow") === "1") {
@@ -67,6 +69,7 @@ export async function updateQuotation(id: string, fd: FormData) {
   if (existing.status === "CONVERTED") go(`/quotations/${id}`, { error: "Converted quotations can't be edited" });
   const f = parseForm(fd);
   if (!f.clientId || !f.title || f.lines.length === 0) go(`/quotations/${id}/edit`, { error: "Client, title and at least one line item are required" });
+  const lines = await quotationLines(f.lines, existing.brandId);
   await prisma.$transaction([
     prisma.quotationItem.deleteMany({ where: { quotationId: id } }),
     prisma.quotation.update({
@@ -81,7 +84,7 @@ export async function updateQuotation(id: string, fd: FormData) {
         taxRate: f.taxRate,
         subtotal: f.subtotal,
         total: f.total,
-        items: { create: f.lines },
+        items: { create: lines },
       },
     }),
   ]);
@@ -136,7 +139,7 @@ export async function duplicateQuotation(id: string) {
       subtotal: q.subtotal,
       total: q.total,
       publicToken: newToken(),
-      items: { create: q.items.map(({ description, quantity, unitPrice, amount, position }) => ({ description, quantity, unitPrice, amount, position })) },
+      items: { create: q.items.map(({ description, quantity, unitPrice, amount, position, productId, cycle }) => ({ description, quantity, unitPrice, amount, position, productId, cycle })) },
     },
   });
   go(`/quotations/${copy.id}/edit`, { ok: "Copy created" });

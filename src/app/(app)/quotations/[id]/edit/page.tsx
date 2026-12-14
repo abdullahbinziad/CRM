@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { updateQuotation } from "@/actions/quotations";
 import { PageHeader } from "@/components/ui";
+import { productOptions } from "@/features/catalog/queries";
 import { listBrands } from "@/lib/brand";
 import { prisma } from "@/lib/db";
 import { QuotationForm } from "../../QuotationForm";
@@ -13,10 +14,11 @@ export default async function EditPage({ params }: PageProps<"/quotations/[id]/e
     listBrands(true),
   ]);
   if (!doc) notFound();
+  const products = await productOptions([doc.brandId]);
   return (
     <>
       <PageHeader title={`Edit ${doc.number}`} />
-      <QuotationForm action={updateQuotation.bind(null, id)} clients={clients} quotation={doc} brands={brands} brandId={doc.brandId} currency={doc.brand.currencySymbol} />
+      <QuotationForm action={updateQuotation.bind(null, id)} clients={clients} quotation={doc} brands={brands} brandId={doc.brandId} currency={doc.brand.currencySymbol} products={products} />
     </>
   );
 }

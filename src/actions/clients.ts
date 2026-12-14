@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { emailPortalLink } from "@/lib/emails";
 import { brandFromForm } from "@/lib/brand";
 import { newToken, parseDateInput, str } from "@/lib/utils";
-import type { ClientKind, LeadStatus, ProjectType, UpdateType } from "@/generated/prisma/enums";
+import type { ClientKind, LeadStatus, ProjectType } from "@/generated/prisma/enums";
 import { revalidatePath } from "next/cache";
 import { emailMsg, go } from "./helpers";
 
@@ -120,35 +120,4 @@ export async function updateProject(id: string, fd: FormData) {
     },
   });
   go(`/projects/${id}`, { ok: "Project saved" });
-}
-
-export async function addUpdateLog(projectId: string, fd: FormData) {
-  const user = await requireUser();
-  const title = str(fd.get("title"));
-  if (!title) go(`/projects/${projectId}`, { error: "Title is required" });
-  const toVersion = str(fd.get("toVersion"));
-  const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId } });
-  await prisma.$transaction([
-    prisma.updateLog.create({
-      data: {
-        projectId,
-        title,
-        type: (str(fd.get("type")) ?? "UPDATE") as UpdateType,
-        description: str(fd.get("description")),
-        fromVersion: str(fd.get("fromVersion")) ?? (toVersion ? project.currentVersion : null),
-        toVersion,
-        visibleToClient: fd.get("visibleToClient") === "on",
-        performedAt: parseDateInput(fd.get("performedAt")) ?? new Date(),
-        createdById: user.id,
-      },
-    }),
-    ...(toVersion ? [prisma.project.update({ where: { id: projectId }, data: { currentVersion: toVersion } })] : []),
-  ]);
-  go(`/projects/${projectId}`, { ok: "Update logged" });
-}
-
-export async function deleteUpdateLog(id: string) {
-  await requireUser();
-  const log = await prisma.updateLog.delete({ where: { id } });
-  go(`/projects/${log.projectId}`, { ok: "Update removed" });
 }

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { setSubscription } from "@/actions/public";
-import { SubmitButton } from "@/components/client-bits";
+import { SubmitButton } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 
@@ -14,10 +14,10 @@ export default async function UnsubscribePage({ params }: PageProps<"/unsubscrib
   ]);
   if (!client) notFound();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-zinc-100 px-4">
       <div className="card w-full max-w-md space-y-4 p-8 text-center">
         <h1 className="text-lg font-semibold">Email preferences</h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-zinc-600">
           {client.emailOptOut
             ? `${client.email} is unsubscribed from ${settings.companyName} newsletters and greetings. You will still receive invoices and service emails.`
             : `Stop receiving newsletters and greetings from ${settings.companyName} at ${client.email}? You will still receive invoices and service emails.`}

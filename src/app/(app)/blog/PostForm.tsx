@@ -1,6 +1,6 @@
 import type { Post } from "@/generated/prisma/client";
-import { BrandField } from "@/components/BrandField";
-import { SubmitButton } from "@/components/client-bits";
+import { BrandField } from "@/components/brand/brand-field";
+import { SubmitButton } from "@/components/ui";
 import { Field } from "@/components/ui";
 
 export function PostForm({

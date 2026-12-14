@@ -52,9 +52,9 @@ export default async function QuotationsPage({ searchParams }: PageProps<"/quota
                   <td><Link href={`/quotations/${q.id}`} className="link">{q.number}</Link></td>
                   <td><Link href={`/clients/${q.clientId}`} className="hover:underline">{q.client.name}</Link></td>
                   <td>{q.title}</td>
-                  {!active && <td className="text-slate-500">{q.brand.name}</td>}
-                  <td className="text-slate-500">{formatDate(q.issueDate)}</td>
-                  <td className="text-slate-500">{q.followUpCount}</td>
+                  {!active && <td className="text-zinc-500">{q.brand.name}</td>}
+                  <td className="text-zinc-500">{formatDate(q.issueDate)}</td>
+                  <td className="text-zinc-500">{q.followUpCount}</td>
                   <td className="text-right font-medium">{formatMoney(q.total, q.brand.currencySymbol)}</td>
                   <td className="text-right"><Badge value={q.status} /></td>
                 </tr>

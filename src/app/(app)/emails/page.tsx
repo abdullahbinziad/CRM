@@ -29,19 +29,19 @@ export default async function EmailsPage() {
             <tbody>
               {emails.map((e) => (
                 <tr key={e.id}>
-                  <td className="whitespace-nowrap text-slate-500">
+                  <td className="whitespace-nowrap text-zinc-500">
                     {formatDate(e.createdAt)}
                     <div className="text-xs">{e.createdAt.toISOString().slice(11, 16)} UTC</div>
                   </td>
                   <td>
                     {e.client ? <Link href={`/clients/${e.client.id}`} className="link">{e.client.name}</Link> : null}
-                    <div className="text-xs text-slate-500">{e.to}</div>
+                    <div className="text-xs text-zinc-500">{e.to}</div>
                   </td>
                   <td>
                     {e.subject}
                     {e.error && <div className="text-xs text-red-600">{e.error}</div>}
                   </td>
-                  <td className="text-slate-600">{humanize(e.type)}</td>
+                  <td className="text-zinc-600">{humanize(e.type)}</td>
                   <td className="text-right"><Badge value={e.status} /></td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
-import type { BillingInterval, InvoiceStatus } from "@/generated/prisma/enums";
+import type { InvoiceStatus } from "@/generated/prisma/enums";
+import { applyPaidInvoice } from "@/features/services/billing";
 import { prisma } from "./db";
 import { nextNumber } from "./numbering";
 import { addDays, newToken, num, round2 } from "./utils";
@@ -16,7 +17,10 @@ export async function recalcInvoice(invoiceId: string) {
     else if (paid > 0) status = "PARTIAL";
     else status = "SENT";
   }
-  return prisma.invoice.update({ where: { id: invoiceId }, data: { amountPaid: paid, status } });
+  const updated = await prisma.invoice.update({ where: { id: invoiceId }, data: { amountPaid: paid, status } });
+  // Paying an invoice moves the services it bills forward.
+  if (status === "PAID" && inv.status !== "PAID") await applyPaidInvoice(invoiceId);
+  return updated;
 }
 
 export function invoiceBalance(inv: { total: unknown; amountPaid: unknown }) {
@@ -52,6 +56,8 @@ export async function convertQuotationToInvoice(quotationId: string, dueInDays =
             unitPrice: it.unitPrice,
             amount: it.amount,
             position: it.position,
+            productId: it.productId,
+            cycle: it.cycle,
           })),
         },
       },
@@ -62,56 +68,4 @@ export async function convertQuotationToInvoice(quotationId: string, dueInDays =
     return created;
   });
   return invoice;
-}
-
-export function addInterval(date: Date, interval: BillingInterval) {
-  const d = new Date(date);
-  const months = { MONTHLY: 1, QUARTERLY: 3, HALF_YEARLY: 6, YEARLY: 12 }[interval];
-  d.setUTCMonth(d.getUTCMonth() + months);
-  return d;
-}
-
-/**
- * Renew a subscription for one more period: extends endDate and
- * creates an invoice for the new period.
- */
-export async function renewSubscription(subscriptionId: string) {
-  const sub = await prisma.subscription.findUniqueOrThrow({ where: { id: subscriptionId }, include: { project: true } });
-  const periodStart = sub.endDate > new Date() ? sub.endDate : new Date();
-  const periodEnd = addInterval(periodStart, sub.interval);
-  const brand = await prisma.brand.findUniqueOrThrow({ where: { id: sub.brandId }, select: { invoicePrefix: true } });
-  const number = await nextNumber(brand.invoicePrefix);
-  const price = num(sub.price);
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
-  return prisma.$transaction(async (tx) => {
-    const invoice = await tx.invoice.create({
-      data: {
-        number,
-        brandId: sub.brandId,
-        clientId: sub.clientId,
-        subscriptionId: sub.id,
-        title: `${sub.name} renewal`,
-        status: "DRAFT",
-        dueDate: addDays(new Date(), 7),
-        subtotal: price,
-        total: price,
-        publicToken: newToken(),
-        items: {
-          create: [
-            {
-              description: `${sub.name}${sub.project ? ` (${sub.project.name})` : ""}: ${fmt(periodStart)} to ${fmt(periodEnd)}`,
-              quantity: 1,
-              unitPrice: price,
-              amount: price,
-            },
-          ],
-        },
-      },
-    });
-    await tx.subscription.update({
-      where: { id: sub.id },
-      data: { endDate: periodEnd, status: "ACTIVE", lastReminderAt: null },
-    });
-    return invoice;
-  });
 }

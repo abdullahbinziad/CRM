@@ -11,7 +11,7 @@ export const metadata = { title: "Brands" };
 export default async function BrandsPage() {
   const [me, brands] = await Promise.all([requireUser(), listBrands(true)]);
   const counts = await prisma.brand.findMany({
-    select: { id: true, _count: { select: { invoices: true, quotations: true, subscriptions: true, clients: true } } },
+    select: { id: true, _count: { select: { invoices: true, quotations: true, services: true, clients: true } } },
   });
   const countOf = (id: string) => counts.find((c) => c.id === id)?._count;
   return (
@@ -33,10 +33,10 @@ export default async function BrandsPage() {
                 {b.archived && <Badge value="CANCELLED" label="Archived" />}
               </div>
               {logo && <div className="mt-2 font-medium">{b.name}</div>}
-              <div className="mt-2 text-xs text-slate-500">
-                {c?.clients ?? 0} clients · {c?.quotations ?? 0} quotes · {c?.invoices ?? 0} invoices · {c?.subscriptions ?? 0} plans
+              <div className="mt-2 text-xs text-zinc-500">
+                {c?.clients ?? 0} clients · {c?.quotations ?? 0} quotes · {c?.invoices ?? 0} invoices · {c?.services ?? 0} services
               </div>
-              <div className="mt-1 text-xs text-slate-500">
+              <div className="mt-1 text-xs text-zinc-500">
                 Numbers: {b.invoicePrefix}-… / {b.quotePrefix}-… · SSLCommerz {b.sslEnabled ? (b.sslSandbox ? "sandbox" : "live") : "off"}
               </div>
             </Link>

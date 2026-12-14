@@ -1,6 +1,6 @@
 import type { BrandInfo } from "@/lib/brand";
 import { logoUrl } from "@/lib/brand";
-import { SubmitButton } from "@/components/client-bits";
+import { SubmitButton } from "@/components/ui";
 import { Field } from "@/components/ui";
 import { appUrl, num } from "@/lib/utils";
 
@@ -21,8 +21,8 @@ export function BrandForm({ action, brand, disabled }: { action: (fd: FormData) 
               {logo && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={logo} alt="" className="max-h-12 max-w-40 rounded border border-slate-200 bg-white object-contain p-1" />
-                  <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="removeLogo" /> Remove logo</label>
+                  <img src={logo} alt="" className="max-h-12 max-w-40 rounded border border-zinc-200 bg-white object-contain p-1" />
+                  <label className="flex items-center gap-2 text-sm text-zinc-600"><input type="checkbox" name="removeLogo" /> Remove logo</label>
                 </>
               )}
             </div>
@@ -52,7 +52,7 @@ export function BrandForm({ action, brand, disabled }: { action: (fd: FormData) 
             <Field label="From name"><input name="mailFromName" className="input" defaultValue={brand?.mailFromName ?? ""} placeholder={brand?.name ?? "Flexo Host"} /></Field>
             <Field label="From email"><input name="mailFromEmail" type="email" className="input" defaultValue={brand?.mailFromEmail ?? ""} placeholder="billing@flexohost.com" /></Field>
           </div>
-          <p className="text-xs text-slate-500">Your SMTP account must be allowed to send from this address. Leave it empty to use the server&apos;s MAIL_FROM address with this brand&apos;s name. Replies go to the brand email above.</p>
+          <p className="text-xs text-zinc-500">Your SMTP account must be allowed to send from this address. Leave it empty to use the server&apos;s MAIL_FROM address with this brand&apos;s name. Replies go to the brand email above.</p>
         </section>
 
         <section className="card space-y-4 p-6">
@@ -65,8 +65,8 @@ export function BrandForm({ action, brand, disabled }: { action: (fd: FormData) 
             </Field>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="sslSandbox" defaultChecked={brand ? brand.sslSandbox : true} /> Sandbox (test) mode</label>
-          <p className="text-xs text-slate-500">
-            Get sandbox credentials free at developer.sslcommerz.com. Payment results are confirmed with SSLCommerz automatically. If your SSLCommerz panel asks for an IPN URL, use <code className="rounded bg-slate-100 px-1">{appUrl("/api/payments/sslcommerz/ipn")}</code>.
+          <p className="text-xs text-zinc-500">
+            Get sandbox credentials free at developer.sslcommerz.com. Payment results are confirmed with SSLCommerz automatically. If your SSLCommerz panel asks for an IPN URL, use <code className="rounded bg-zinc-100 px-1">{appUrl("/api/payments/sslcommerz/ipn")}</code>.
           </p>
         </section>
 

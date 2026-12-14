@@ -9,6 +9,13 @@ const nextConfig: NextConfig = {
     // Brand logos are uploaded through a server action.
     serverActions: { bodySizeLimit: "2mb" },
   },
+  // Maintenance plans became services in the catalog/billing refactor.
+  async redirects() {
+    return [
+      { source: "/subscriptions", destination: "/services", permanent: true },
+      { source: "/subscriptions/:path*", destination: "/services/:path*", permanent: true },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

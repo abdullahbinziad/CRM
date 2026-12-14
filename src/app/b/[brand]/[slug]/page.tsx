@@ -36,14 +36,14 @@ export default async function PublicPost({ params }: PageProps<"/b/[brand]/[slug
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {logo ? <img src={logo} alt={brand.name} className="max-h-10" /> : <span className="text-xl font-bold" style={{ color: brand.color }}>{brand.name}</span>}
           </Link>
-          <Link href={`/b/${brand.slug}`} className="text-sm text-slate-500 hover:underline">All posts</Link>
+          <Link href={`/b/${brand.slug}`} className="text-sm text-zinc-500 hover:underline">All posts</Link>
         </div>
       </header>
       <article className="mx-auto max-w-3xl px-4 py-10">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {post.coverImageUrl && <img src={post.coverImageUrl} alt="" className="mb-6 aspect-[2/1] w-full rounded-xl object-cover" />}
-        <h1 className="text-3xl font-bold text-slate-900">{post.title}</h1>
-        <div className="mt-2 text-sm text-slate-500">{formatDate(post.publishedAt)}</div>
+        <h1 className="text-3xl font-bold text-zinc-900">{post.title}</h1>
+        <div className="mt-2 text-sm text-zinc-500">{formatDate(post.publishedAt)}</div>
         <div className="prose-post mt-8" dangerouslySetInnerHTML={{ __html: renderMarkdown(post.content) }} />
       </article>
     </div>

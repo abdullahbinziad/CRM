@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Badge, Empty, PageHeader, Section, StatCard } from "@/components/ui";
+import { DueLabel } from "@/features/services/components/due-label";
+import { monthlyValue } from "@/lib/billing-cycle";
 import { prisma } from "@/lib/db";
 import { byBrand, clientsOfBrand, getActiveBrand, getDefaultBrand } from "@/lib/brand";
 import { addDays, daysBetween, formatDate, formatMoney, num, startOfDay } from "@/lib/utils";
@@ -19,11 +21,11 @@ export default async function Dashboard() {
     prisma.invoice.findMany({ where: { ...b, status: { in: ["SENT", "PARTIAL", "OVERDUE"] } }, select: { total: true, amountPaid: true } }),
     prisma.payment.aggregate({ _sum: { amount: true }, where: { paidAt: { gte: monthStart }, invoice: b } }),
     prisma.quotation.findMany({ where: { ...b, status: { in: ["SENT", "ACCEPTED"] } }, select: { total: true } }),
-    prisma.subscription.findMany({ where: { ...b, status: "ACTIVE" }, select: { price: true, interval: true } }),
-    prisma.subscription.findMany({
-      where: { ...b, status: { in: ["ACTIVE", "EXPIRED"] }, endDate: { lte: in30 } },
+    prisma.service.findMany({ where: { ...b, status: "ACTIVE" }, select: { price: true, cycle: true } }),
+    prisma.service.findMany({
+      where: { ...b, status: { in: ["ACTIVE", "ON_HOLD"] }, nextDueDate: { lte: in30 } },
       include: { client: true },
-      orderBy: { endDate: "asc" },
+      orderBy: { nextDueDate: "asc" },
       take: 8,
     }),
     prisma.invoice.findMany({
@@ -38,8 +40,7 @@ export default async function Dashboard() {
 
   const outstanding = unpaid.reduce((s, i) => s + num(i.total) - num(i.amountPaid), 0);
   const pipeline = openQuotes.reduce((s, q) => s + num(q.total), 0);
-  const perMonth = { MONTHLY: 1, QUARTERLY: 3, HALF_YEARLY: 6, YEARLY: 12 } as const;
-  const mrr = activeSubs.reduce((s, x) => s + num(x.price) / perMonth[x.interval], 0);
+  const mrr = activeSubs.reduce((s, x) => s + monthlyValue(num(x.price), x.cycle), 0);
 
   return (
     <>
@@ -58,7 +59,7 @@ export default async function Dashboard() {
         <StatCard label="Outstanding (due)" value={formatMoney(outstanding, sym)} hint={`${unpaid.length} unpaid invoices`} href="/invoices?status=unpaid" />
         <StatCard label="Collected this month" value={formatMoney(paymentsThisMonth._sum.amount, sym)} href="/invoices" />
         <StatCard label="Open quotations" value={formatMoney(pipeline, sym)} hint={`${openQuotes.length} sent or accepted`} href="/quotations" />
-        <StatCard label="Maintenance revenue / month" value={formatMoney(mrr, sym)} hint={`${activeSubs.length} active plans · ${leadCount} open leads`} href="/subscriptions" />
+        <StatCard label="Recurring revenue / month" value={formatMoney(mrr, sym)} hint={`${activeSubs.length} active services · ${leadCount} open leads`} href="/services" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -72,7 +73,7 @@ export default async function Dashboard() {
                   <tr key={i.id}>
                     <td>
                       <Link href={`/invoices/${i.id}`} className="link">{i.number}</Link>
-                      <div className="text-xs text-slate-500">{i.client.name}</div>
+                      <div className="text-xs text-zinc-500">{i.client.name}</div>
                     </td>
                     <td className="text-red-600">{i.dueDate ? `${daysBetween(i.dueDate, now)} days late` : ""}</td>
                     <td className="text-right font-medium">{formatMoney(num(i.total) - num(i.amountPaid), sym)}</td>
@@ -83,25 +84,21 @@ export default async function Dashboard() {
           )}
         </Section>
 
-        <Section title="Maintenance expiring in 30 days" actions={<Link href="/subscriptions" className="link text-sm">View all</Link>}>
+        <Section title="Renewals due in 30 days" actions={<Link href="/services" className="link text-sm">View all</Link>}>
           {expiring.length === 0 ? (
-            <Empty>Nothing expiring soon.</Empty>
+            <Empty>Nothing due soon.</Empty>
           ) : (
             <table className="table">
               <tbody>
-                {expiring.map((s) => {
-                  const d = daysBetween(now, s.endDate);
-                  return (
-                    <tr key={s.id}>
-                      <td>
-                        <Link href={`/subscriptions/${s.id}`} className="link">{s.name}</Link>
-                        <div className="text-xs text-slate-500">{s.client.name}</div>
-                      </td>
-                      <td>{formatDate(s.endDate)}</td>
-                      <td className={`text-right ${d < 0 ? "text-red-600" : "text-amber-700"}`}>{d < 0 ? `expired ${-d}d ago` : `${d} days left`}</td>
-                    </tr>
-                  );
-                })}
+                {expiring.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <Link href={`/services/${s.id}`} className="link">{s.name}</Link>
+                      <div className="text-xs text-zinc-500">{s.client.name}</div>
+                    </td>
+                    <td className="text-right"><DueLabel date={s.nextDueDate} /></td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           )}
@@ -117,7 +114,7 @@ export default async function Dashboard() {
                   <tr key={c.id}>
                     <td>
                       <Link href={`/clients/${c.id}`} className="link">{c.name}</Link>
-                      <div className="text-xs text-slate-500">{c.company ?? c.email ?? c.phone}</div>
+                      <div className="text-xs text-zinc-500">{c.company ?? c.email ?? c.phone}</div>
                     </td>
                     <td>{c.source}</td>
                     <td className="text-right"><Badge value={c.leadStatus} /></td>

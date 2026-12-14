@@ -1,6 +1,6 @@
 import type { Client } from "@/generated/prisma/client";
-import { BrandField } from "@/components/BrandField";
-import { SubmitButton } from "@/components/client-bits";
+import { BrandField } from "@/components/brand/brand-field";
+import { SubmitButton } from "@/components/ui";
 import { Field } from "@/components/ui";
 import { toDateInput } from "@/lib/utils";
 
@@ -66,7 +66,7 @@ export function ClientForm({
       <Field label="Notes">
         <textarea name="notesText" rows={3} className="input" defaultValue={client?.notesText ?? ""} />
       </Field>
-      <label className="flex items-center gap-2 text-sm text-slate-600">
+      <label className="flex items-center gap-2 text-sm text-zinc-600">
         <input type="checkbox" name="emailOptOut" defaultChecked={client?.emailOptOut} />
         Don&apos;t send marketing emails (follow-ups, birthday wishes) to this contact
       </label>

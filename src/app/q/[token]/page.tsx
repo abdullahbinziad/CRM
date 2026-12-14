@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { respondToQuotation } from "@/actions/public";
-import { Flash, SubmitButton } from "@/components/client-bits";
-import { DocumentView } from "@/components/DocumentView";
+import { Flash, SubmitButton } from "@/components/ui";
+import { DocumentView } from "@/components/documents/document-view";
 import { getBrand } from "@/lib/brand";
 import { prisma } from "@/lib/db";
 
@@ -15,7 +15,7 @@ export default async function PublicQuotation({ params }: PageProps<"/q/[token]"
   const brand = await getBrand(q.brandId);
   const canRespond = q.status === "SENT" || q.status === "DRAFT";
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-8 print:bg-white print:p-0">
+    <div className="min-h-screen bg-zinc-100 px-4 py-8 print:bg-white print:p-0">
       <div className="mx-auto max-w-4xl">
         <Suspense><Flash /></Suspense>
         <div className="no-print mb-4 flex flex-wrap items-center justify-end gap-2">

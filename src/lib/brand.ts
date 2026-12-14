@@ -55,7 +55,7 @@ export function clientsOfBrand(brandId: string): Prisma.ClientWhereInput {
       { brandId },
       { quotations: { some: { brandId } } },
       { invoices: { some: { brandId } } },
-      { subscriptions: { some: { brandId } } },
+      { services: { some: { brandId } } },
     ],
   };
 }
