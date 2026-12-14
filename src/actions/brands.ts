@@ -31,6 +31,13 @@ async function readLogo(fd: FormData): Promise<{ logo: Uint8Array<ArrayBuffer>; 
   return { logo: new Uint8Array(await f.arrayBuffer()), logoMime: f.type };
 }
 
+async function readSignature(fd: FormData): Promise<{ signature: Uint8Array<ArrayBuffer>; signatureMime: string } | "invalid" | null> {
+  const f = fd.get("signature");
+  if (!(f instanceof File) || f.size === 0) return null;
+  if (!["image/png", "image/jpeg"].includes(f.type) || f.size > 512 * 1024) return "invalid";
+  return { signature: new Uint8Array(await f.arrayBuffer()), signatureMime: f.type };
+}
+
 function brandData(fd: FormData) {
   return {
     name: str(fd.get("name")) ?? "",
@@ -50,6 +57,8 @@ function brandData(fd: FormData) {
     sslEnabled: fd.get("sslEnabled") === "on",
     sslSandbox: fd.get("sslSandbox") === "on",
     sslStoreId: str(fd.get("sslStoreId")),
+    signatoryName: str(fd.get("signatoryName")),
+    signatoryTitle: str(fd.get("signatoryTitle")),
   };
 }
 
@@ -61,8 +70,16 @@ export async function createBrand(fd: FormData) {
   if (await prisma.brand.findUnique({ where: { slug } })) slug = `${slug}-${Date.now().toString(36)}`;
   const logo = await readLogo(fd);
   if (logo === "invalid") go("/brands", { error: "Logo must be a PNG or JPG under 1 MB" });
+  const signature = await readSignature(fd);
+  if (signature === "invalid") go("/brands", { error: "Signature must be a PNG or JPG under 512 KB" });
   const brand = await prisma.brand.create({
-    data: { ...data, slug, sslStorePassword: str(fd.get("sslStorePassword")), ...(logo ? { ...logo, logoVersion: 1 } : {}) },
+    data: {
+      ...data,
+      slug,
+      sslStorePassword: str(fd.get("sslStorePassword")),
+      ...(logo ? { ...logo, logoVersion: 1 } : {}),
+      ...(signature ? { ...signature, signatureVersion: 1 } : {}),
+    },
   });
   go(`/brands/${brand.id}`, { ok: `${brand.name} created` });
 }
@@ -73,6 +90,8 @@ export async function updateBrand(id: string, fd: FormData) {
   if (!data.name) go(`/brands/${id}`, { error: "Brand name is required" });
   const logo = await readLogo(fd);
   if (logo === "invalid") go(`/brands/${id}`, { error: "Logo must be a PNG or JPG under 1 MB" });
+  const signature = await readSignature(fd);
+  if (signature === "invalid") go(`/brands/${id}`, { error: "Signature must be a PNG or JPG under 512 KB" });
   const password = str(fd.get("sslStorePassword"));
   await prisma.brand.update({
     where: { id },
@@ -81,6 +100,8 @@ export async function updateBrand(id: string, fd: FormData) {
       ...(password ? { sslStorePassword: password } : {}),
       ...(logo ? { ...logo, logoVersion: { increment: 1 } } : {}),
       ...(fd.get("removeLogo") === "on" && !logo ? { logo: null, logoMime: null } : {}),
+      ...(signature ? { ...signature, signatureVersion: { increment: 1 } } : {}),
+      ...(fd.get("removeSignature") === "on" && !signature ? { signature: null, signatureMime: null } : {}),
     },
   });
   go(`/brands/${id}`, { ok: "Brand saved" });

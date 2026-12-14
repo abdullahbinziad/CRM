@@ -63,7 +63,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
 
       <div className="grid gap-6 xl:grid-cols-4">
         <div className="xl:col-span-3">
-          <DocumentView kind="INVOICE" brand={brand} client={inv.client} items={inv.items} doc={{ ...inv, dueOrValid: inv.dueDate }} />
+          <DocumentView kind="INVOICE" brand={brand} client={inv.client} items={inv.items} doc={{ ...inv, dueOrValid: inv.dueDate }} payments={[...inv.payments].reverse()} />
         </div>
         <div className="no-print space-y-6">
           <Section title="Payments">

@@ -1,6 +1,10 @@
-import { logoUrl, type BrandInfo } from "@/lib/brand";
-import { formatDate, formatMoney, num } from "@/lib/utils";
+import { logoUrl, signatureUrl, type BrandInfo } from "@/lib/brand";
+import { sealCaption, sealFor } from "@/lib/seal/seal";
+import { formatDate, formatMoney, humanize, num } from "@/lib/utils";
 import { Badge } from "@/components/ui";
+import { StatusSeal } from "./status-seal";
+
+export type PaymentLine = { id: string; paidAt: Date; method: string; reference: string | null; amount: unknown };
 
 type Item = { id: string; description: string; quantity: unknown; unitPrice: unknown; amount: unknown };
 
@@ -10,6 +14,7 @@ export function DocumentView({
   doc,
   client,
   items,
+  payments,
   extra,
 }: {
   kind: "QUOTATION" | "INVOICE";
@@ -30,6 +35,8 @@ export function DocumentView({
   };
   client: { name: string; company: string | null; email: string | null; phone: string | null; address: string | null };
   items: Item[];
+  /** Invoices: payments received, shown as a history table and in print/PDF. */
+  payments?: PaymentLine[];
   extra?: React.ReactNode;
 }) {
   const sym = brand.currencySymbol;
@@ -41,6 +48,8 @@ export function DocumentView({
   const tax = (afterDiscount * taxRate) / 100;
   const total = num(doc.total as number);
   const paid = doc.amountPaid !== undefined ? num(doc.amountPaid as number) : null;
+  const seal = sealFor(kind, doc.status, brand.name, sealCaption(doc.status, doc.dueOrValid, payments?.at(-1)?.paidAt));
+  const signature = signatureUrl(brand);
 
   return (
     <div className="card mx-auto max-w-4xl p-8 print:border-0 print:shadow-none">
@@ -116,7 +125,11 @@ export function DocumentView({
         </tbody>
       </table>
 
-      <div className="ml-auto mt-6 max-w-xs space-y-1.5 text-sm">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-6">
+      <div>
+        {seal && <StatusSeal seal={seal} className="ml-6" />}
+      </div>
+      <div className="ml-auto w-full max-w-xs space-y-1.5 text-sm">
         <Row label="Subtotal" value={formatMoney(subtotal, sym)} />
         {discount > 0 && <Row label="Discount" value={`− ${formatMoney(discount, sym)}`} />}
         {taxRate > 0 && <Row label={`VAT / Tax (${taxRate}%)`} value={formatMoney(tax, sym)} />}
@@ -134,6 +147,33 @@ export function DocumentView({
           </>
         )}
       </div>
+      </div>
+
+      {payments && payments.length > 0 && (
+        <div className="mt-8 border-t border-zinc-200 pt-6">
+          <div className="label">Payment history</div>
+          <table className="table mt-2">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Method</th>
+                <th>Reference / transaction ID</th>
+                <th className="text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payments.map((p) => (
+                <tr key={p.id}>
+                  <td>{formatDate(p.paidAt)}</td>
+                  <td>{humanize(p.method)}</td>
+                  <td className="text-zinc-500">{p.reference ?? "—"}</td>
+                  <td className="text-right font-medium">{formatMoney(p.amount as number, sym)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {(doc.notes || doc.terms || (kind === "INVOICE" && brand.paymentInstructions)) && (
         <div className="mt-8 grid gap-6 border-t border-zinc-200 pt-6 text-sm sm:grid-cols-2">
@@ -155,6 +195,21 @@ export function DocumentView({
               <p className="whitespace-pre-line text-zinc-600">{brand.paymentInstructions}</p>
             </div>
           )}
+        </div>
+      )}
+      {(signature || brand.signatoryName) && (
+        <div className="mt-10 flex justify-end">
+          <div className="w-56 text-center text-sm">
+            {signature ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={signature} alt="" className="mx-auto h-16 max-w-full object-contain" />
+            ) : (
+              <div className="h-16" />
+            )}
+            <div className="border-t border-zinc-400 pt-1.5 font-medium text-zinc-900">{brand.signatoryName ?? brand.name}</div>
+            {brand.signatoryTitle && <div className="text-xs text-zinc-500">{brand.signatoryTitle}</div>}
+            <div className="text-xs text-zinc-400">Authorized signature</div>
+          </div>
         </div>
       )}
       {extra}

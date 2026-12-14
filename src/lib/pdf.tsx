@@ -2,6 +2,8 @@ import "server-only";
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "./db";
 import { PDF_FONT as FONT } from "./pdf-fonts";
+import { PdfSeal } from "./seal/pdf-seal";
+import { sealCaption, sealFor } from "./seal/seal";
 import { formatDate, humanize, num } from "./utils";
 
 function money(value: unknown, symbol: string) {
@@ -39,10 +41,12 @@ type DocData = {
   notes: string | null;
   terms?: string | null;
   items: { description: string; quantity: unknown; unitPrice: unknown; amount: unknown }[];
+  payments?: { paidAt: Date; method: string; reference: string | null; amount: unknown }[];
   client: { name: string; company: string | null; email: string | null; phone: string | null; address: string | null };
   brand: {
     name: string; color: string; email: string | null; phone: string | null; address: string | null; website: string | null;
     currencySymbol: string; paymentInstructions: string | null; logo: Uint8Array | null; logoMime: string | null;
+    signature: Uint8Array | null; signatureMime: string | null; signatoryName: string | null; signatoryTitle: string | null;
   };
 };
 
@@ -55,6 +59,11 @@ function Doc({ d }: { d: DocData }) {
   const tax = (after * taxRate) / 100;
   const total = num(d.total as number);
   const paid = d.amountPaid !== undefined ? num(d.amountPaid as number) : null;
+  const seal = sealFor(d.kind, d.status, d.brand.name, sealCaption(d.status, d.dueOrValid, d.payments?.at(-1)?.paidAt));
+  const signatureSrc =
+    d.brand.signature && d.brand.signatureMime && /png|jpe?g/.test(d.brand.signatureMime)
+      ? `data:${d.brand.signatureMime};base64,${Buffer.from(d.brand.signature).toString("base64")}`
+      : null;
   const color = /^#[0-9a-f]{6}$/i.test(d.brand.color) ? d.brand.color : "#4f46e5";
   const logoSrc =
     d.brand.logo && d.brand.logoMime && /png|jpe?g/.test(d.brand.logoMime)
@@ -114,6 +123,10 @@ function Doc({ d }: { d: DocData }) {
           </View>
         ))}
 
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View style={{ paddingLeft: 20 }}>
+          {seal && <PdfSeal seal={seal} />}
+        </View>
         <View style={styles.totals}>
           <View style={styles.totalLine}><Text style={styles.muted}>Subtotal</Text><Text>{money(subtotal, sym)}</Text></View>
           {discount > 0 && <View style={styles.totalLine}><Text style={styles.muted}>Discount</Text><Text>- {money(discount, sym)}</Text></View>}
@@ -132,6 +145,27 @@ function Doc({ d }: { d: DocData }) {
             </>
           )}
         </View>
+        </View>
+
+        {d.payments && d.payments.length > 0 && (
+          <View style={{ marginTop: 22 }} wrap={false}>
+            <Text style={styles.label}>Payment history</Text>
+            <View style={[styles.tableRow, { backgroundColor: "#f8fafc" }]}>
+              <Text style={[styles.th, { flex: 1.6 }]}>Date</Text>
+              <Text style={[styles.th, { flex: 1.6 }]}>Method</Text>
+              <Text style={[styles.th, { flex: 4 }]}>Reference / transaction ID</Text>
+              <Text style={[styles.th, styles.cAmt]}>Amount</Text>
+            </View>
+            {d.payments.map((p, i) => (
+              <View key={i} style={styles.tableRow}>
+                <Text style={{ flex: 1.6 }}>{formatDate(p.paidAt)}</Text>
+                <Text style={{ flex: 1.6 }}>{humanize(p.method)}</Text>
+                <Text style={[styles.muted, { flex: 4 }]}>{p.reference ?? "-"}</Text>
+                <Text style={styles.cAmt}>{money(p.amount, sym)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         <View style={{ marginTop: 24, gap: 10 }}>
           {d.notes && (<View><Text style={styles.label}>Notes</Text><Text>{d.notes}</Text></View>)}
@@ -140,6 +174,18 @@ function Doc({ d }: { d: DocData }) {
             <View><Text style={styles.label}>How to pay</Text><Text>{d.brand.paymentInstructions}</Text></View>
           )}
         </View>
+
+        {(signatureSrc || d.brand.signatoryName) && (
+          <View style={{ marginTop: 28, alignSelf: "flex-end", width: 170, alignItems: "center" }} wrap={false}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+            {signatureSrc ? <Image src={signatureSrc} style={{ height: 46, objectFit: "contain" }} /> : <View style={{ height: 46 }} />}
+            <View style={{ borderTopWidth: 1, borderTopColor: "#94a3b8", width: "100%", marginTop: 2, paddingTop: 3, alignItems: "center" }}>
+              <Text style={{ fontWeight: "bold" }}>{d.brand.signatoryName ?? d.brand.name}</Text>
+              {d.brand.signatoryTitle && <Text style={[styles.muted, { fontSize: 8.5 }]}>{d.brand.signatoryTitle}</Text>}
+              <Text style={{ fontSize: 8, color: "#94a3b8" }}>Authorized signature</Text>
+            </View>
+          </View>
+        )}
 
         <Text style={styles.footer} fixed>
           {[d.brand.name, d.brand.website].filter(Boolean).join(" · ")}
@@ -151,13 +197,13 @@ function Doc({ d }: { d: DocData }) {
 
 const brandPdfSelect = {
   name: true, color: true, email: true, phone: true, address: true, website: true, currencySymbol: true,
-  paymentInstructions: true, logo: true, logoMime: true,
+  paymentInstructions: true, logo: true, logoMime: true, signature: true, signatureMime: true, signatoryName: true, signatoryTitle: true,
 } as const;
 
 export async function invoicePdf(invoiceId: string) {
   const inv = await prisma.invoice.findUniqueOrThrow({
     where: { id: invoiceId },
-    include: { client: true, brand: { select: brandPdfSelect }, items: { orderBy: { position: "asc" } } },
+    include: { client: true, brand: { select: brandPdfSelect }, items: { orderBy: { position: "asc" } }, payments: { orderBy: { paidAt: "asc" } } },
   });
   const buffer = await renderToBuffer(
     <Doc d={{ ...inv, kind: "INVOICE", dueOrValid: inv.dueDate, brand: inv.brand }} />,
