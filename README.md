@@ -12,6 +12,7 @@ recurring maintenance plans, a client-facing update log and portal, and automati
 
 - **Clients & leads**: track people who enquired but haven't bought yet (lead status: new → contacted → quoted → won/lost), notes timeline, birthday, source.
 - **Quotations**: line items, discount, VAT; share a private link where the client can **accept or decline online**; convert to an invoice in one click.
+- **Proposals**: block editor (text, headings, images, YouTube/Loom/Vimeo or uploaded video, timeline, team, portfolio, FAQ) with per-brand templates and merge fields. One private link can carry a quotation's pricing and an Accept button, or the proposal can go out on its own. Views are tracked (team visits are not counted), unanswered proposals get automatic follow-ups, and there is a PDF version (videos become links).
 - **Invoices & payments**: draft → sent → partial → paid / overdue; record payments (bKash, Nagad, Rocket, bank, cash, card) with receipts; printable / save as PDF.
 - **Products catalog**: each brand has its own products (maintenance, ad campaigns, development, digital products), grouped, one-time or recurring with a price per billing cycle. Pick them as line items on quotations and invoices.
 - **Services**: what each client has bought, from a product or custom. Tracks status (pending, active, on hold, completed, cancelled) and the next due date. "Create renewal invoice" bills the next period once; paying it moves the due date forward. Maintenance services carry their own update log.
@@ -103,7 +104,7 @@ npm install && npm run db:deploy && npm run build && npm start
 ## Code layout
 
 - `src/components/ui` shared building blocks (buttons are CSS utilities in `globals.css`; badges, cards, fields, tabs, empty states, flash messages).
-- `src/components/layout` the sidebar, navigation config and mobile drawer.
-- `src/features/<area>` one folder per business area (`catalog`, `services`, `updates`): server actions, queries, form parsing, constants and that area's components.
+- `src/components/layout` the sidebar, top header (workspace switcher, account menu), navigation config and mobile drawer.
+- `src/features/<area>` one folder per business area (`catalog`, `services`, `updates`, `proposals`): server actions, queries, form parsing, constants and that area's components.
 - `src/app` routes only; pages compose features.
 - `src/lib` cross-cutting helpers (database, auth, brands, email, PDFs, billing cycles).

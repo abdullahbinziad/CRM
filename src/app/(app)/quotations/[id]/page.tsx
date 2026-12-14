@@ -47,6 +47,7 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
               </form>
             )}
             {q.status !== "CONVERTED" && <Link href={`/quotations/${q.id}/edit`} className="btn-secondary">Edit</Link>}
+            <Link href={`/proposals/new?quotationId=${q.id}`} className="btn-secondary">Create proposal</Link>
             <form action={sendQuotation.bind(null, q.id)}>
               <SubmitButton className="btn-secondary">{q.sentAt ? "Re-send email" : "Email to client"}</SubmitButton>
             </form>

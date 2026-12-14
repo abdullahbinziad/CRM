@@ -5,7 +5,10 @@ export function go(path: string, msg?: { ok?: string; error?: string }): never {
   if (msg?.ok) q.set("ok", msg.ok);
   if (msg?.error) q.set("error", msg.error);
   const qs = q.toString();
-  redirect(qs ? `${path}${path.includes("?") ? "&" : "?"}${qs}` : path);
+  if (!qs) redirect(path);
+  // The query string goes before any #fragment.
+  const [base, hash] = path.split("#");
+  redirect(`${base}${base.includes("?") ? "&" : "?"}${qs}${hash ? `#${hash}` : ""}`);
 }
 
 export function emailMsg(r: { ok: boolean; status?: string; error?: string | null; skipped?: string }, what: string) {

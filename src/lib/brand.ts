@@ -12,7 +12,7 @@ export type BrandInfo = Omit<Brand, "logo" | "sslStorePassword">;
 const brandSelect = {
   id: true, name: true, slug: true, color: true, logoMime: true, logoVersion: true, email: true, phone: true,
   address: true, website: true, currencySymbol: true, defaultTaxRate: true, paymentInstructions: true,
-  invoicePrefix: true, quotePrefix: true, mailFromName: true, mailFromEmail: true, sslEnabled: true,
+  invoicePrefix: true, quotePrefix: true, proposalPrefix: true, mailFromName: true, mailFromEmail: true, sslEnabled: true,
   sslSandbox: true, sslStoreId: true, archived: true, createdAt: true,
 } satisfies Prisma.BrandSelect;
 

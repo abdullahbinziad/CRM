@@ -44,6 +44,7 @@ function brandData(fd: FormData) {
     paymentInstructions: str(fd.get("paymentInstructions")),
     invoicePrefix: prefix(fd.get("invoicePrefix"), "INV"),
     quotePrefix: prefix(fd.get("quotePrefix"), "QT"),
+    proposalPrefix: prefix(fd.get("proposalPrefix"), "PRP"),
     mailFromName: str(fd.get("mailFromName")),
     mailFromEmail: str(fd.get("mailFromEmail")),
     sslEnabled: fd.get("sslEnabled") === "on",

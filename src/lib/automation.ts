@@ -1,4 +1,5 @@
 import { prisma } from "./db";
+import { emailProposal } from "@/features/proposals/email";
 import { emailBirthday, emailInvoice, emailQuotation, emailRenewalReminder } from "./emails";
 import { deliverPendingCampaigns } from "./newsletter";
 import { getSettings } from "./settings";
@@ -7,6 +8,7 @@ import { addDays, startOfDay } from "./utils";
 export type AutomationReport = {
   invoicesMarkedOverdue: number;
   quotationsExpired: number;
+  proposalFollowUps: number;
   servicesOnHold: number;
   quoteFollowUps: number;
   paymentReminders: number;
@@ -25,6 +27,7 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
   const report: AutomationReport = {
     invoicesMarkedOverdue: 0,
     quotationsExpired: 0,
+    proposalFollowUps: 0,
     servicesOnHold: 0,
     quoteFollowUps: 0,
     paymentReminders: 0,
@@ -73,6 +76,26 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
     const r = await emailQuotation(q.id, { followUp: true });
     if (r.ok) report.quoteFollowUps++;
     else report.errors.push(`Quote ${q.number}: ${r.error ?? r.skipped}`);
+  }
+
+  // 2b. Proposal follow-ups: sent but not answered (the email reads
+  // differently when the client hasn't opened the link yet).
+  const proposalCutoff = addDays(now, -s.proposalFollowUpDays);
+  const proposals = await prisma.proposal.findMany({
+    where: {
+      status: { in: ["SENT", "VIEWED"] },
+      followUpCount: { lt: s.proposalMaxFollowUps },
+      sentAt: { lte: proposalCutoff },
+      OR: [{ lastFollowUpAt: null }, { lastFollowUpAt: { lte: proposalCutoff } }],
+      AND: [{ OR: [{ validUntil: null }, { validUntil: { gte: today } }] }],
+      client: { emailOptOut: false, email: { not: null } },
+    },
+    select: { id: true, number: true },
+  });
+  for (const p of proposals) {
+    const r = await emailProposal(p.id, { followUp: true });
+    if (r.ok) report.proposalFollowUps++;
+    else report.errors.push(`Proposal ${p.number}: ${r.error ?? r.skipped}`);
   }
 
   // 3. Payment reminders: due within N days, or overdue

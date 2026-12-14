@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Boxes,
   FileText,
+  Presentation,
   History,
   LayoutDashboard,
   Mail,
@@ -29,6 +30,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { href: "/clients", label: "Clients & Leads", icon: Users },
       { href: "/quotations", label: "Quotations", icon: FileText },
+      { href: "/proposals", label: "Proposals", icon: Presentation },
     ],
   },
   {

@@ -6,7 +6,7 @@ type Props = { label: string; value: ReactNode; hint?: ReactNode; href?: string;
 
 export function StatCard({ label, value, hint, href, icon: Icon }: Props) {
   const body = (
-    <div className="card group h-full p-5 transition hover:-tranzinc-y-0.5 hover:shadow-md">
+    <div className="card group h-full p-5 transition hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-center justify-between">
         <div className="text-xs font-medium text-zinc-500">{label}</div>
         {Icon && (

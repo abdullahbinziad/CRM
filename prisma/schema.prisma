@@ -50,6 +50,7 @@ model Brand {
   paymentInstructions String?
   invoicePrefix       String   @default("INV")
   quotePrefix         String   @default("QT")
+  proposalPrefix      String   @default("PRP")
   mailFromName        String?
   mailFromEmail       String?
   sslEnabled          Boolean  @default(false)
@@ -59,16 +60,19 @@ model Brand {
   archived            Boolean  @default(false)
   createdAt           DateTime @default(now())
 
-  clients       Client[]
-  projects      Project[]
-  quotations    Quotation[]
-  invoices      Invoice[]
-  services      Service[]
-  emails        EmailLog[]
-  productGroups ProductGroup[]
-  products      Product[]
-  posts         Post[]
-  campaigns     Campaign[]
+  clients           Client[]
+  projects          Project[]
+  quotations        Quotation[]
+  invoices          Invoice[]
+  services          Service[]
+  proposals         Proposal[]
+  proposalTemplates ProposalTemplate[]
+  proposalFiles     ProposalFile[]
+  emails            EmailLog[]
+  productGroups     ProductGroup[]
+  products          Product[]
+  posts             Post[]
+  campaigns         Campaign[]
 }
 
 // ---------------------------------------------------------------------------
@@ -114,6 +118,7 @@ model Client {
   quotations         Quotation[]
   invoices           Invoice[]
   services           Service[]
+  proposals          Proposal[]
   notes              ClientNote[]
   emails             EmailLog[]
   campaignRecipients CampaignRecipient[]
@@ -226,6 +231,7 @@ model Quotation {
   updatedAt      DateTime        @updatedAt
   items          QuotationItem[]
   invoice        Invoice?
+  proposals      Proposal[]
 }
 
 model QuotationItem {
@@ -462,6 +468,8 @@ model Service {
 enum EmailType {
   QUOTATION
   QUOTATION_FOLLOW_UP
+  PROPOSAL
+  PROPOSAL_FOLLOW_UP
   INVOICE
   PAYMENT_REMINDER
   PAYMENT_RECEIPT
@@ -500,6 +508,8 @@ model Settings {
   companyName           String  @default("Flexi Technology")
   quoteFollowUpDays     Int     @default(3)
   quoteMaxFollowUps     Int     @default(3)
+  proposalFollowUpDays  Int     @default(2)
+  proposalMaxFollowUps  Int     @default(3)
   invoiceReminderDays   Int     @default(3)
   invoiceMaxReminders   Int     @default(3)
   renewalReminderDays   Int     @default(7)
@@ -617,4 +627,86 @@ model CampaignRecipient {
   sentAt     DateTime?
 
   @@unique([campaignId, clientId])
+}
+
+// ---------------------------------------------------------------------------
+// Proposals: a rich online document (text, video, timeline, team, portfolio,
+// FAQ) that can carry a quotation's pricing and an Accept button.
+// ---------------------------------------------------------------------------
+
+enum ProposalStatus {
+  DRAFT
+  SENT
+  VIEWED
+  ACCEPTED
+  DECLINED
+}
+
+model Proposal {
+  id             String         @id @default(cuid())
+  number         String         @unique
+  brandId        String
+  brand          Brand          @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  clientId       String
+  client         Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  /// Optional quotation whose pricing is shown at the end of the proposal.
+  quotationId    String?
+  quotation      Quotation?     @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  title          String
+  /// Short line under the title on the cover.
+  summary        String?
+  status         ProposalStatus @default(DRAFT)
+  /// Ordered content blocks, see src/features/proposals/blocks.ts.
+  blocks         Json           @default("[]")
+  validUntil     DateTime?
+  publicToken    String         @unique
+  sentAt         DateTime?
+  firstViewedAt  DateTime?
+  lastViewedAt   DateTime?
+  viewCount      Int            @default(0)
+  respondedAt    DateTime?
+  followUpCount  Int            @default(0)
+  lastFollowUpAt DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  views          ProposalView[]
+
+  @@index([brandId, status])
+  @@index([clientId])
+}
+
+model ProposalView {
+  id         String   @id @default(cuid())
+  proposalId String
+  proposal   Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([proposalId, createdAt])
+}
+
+/// Reusable starting point for proposals, per brand.
+model ProposalTemplate {
+  id          String   @id @default(cuid())
+  brandId     String
+  brand       Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  summary     String?
+  blocks      Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Images and short videos uploaded for proposals. The id is a random token,
+/// so the file URL can be shared with clients without exposing other files.
+model ProposalFile {
+  id        String   @id
+  brandId   String
+  brand     Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  name      String
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
 }
