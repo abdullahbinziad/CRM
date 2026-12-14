@@ -12,6 +12,7 @@ import { CopyButton, PrintButton, SubmitButton } from "@/components/client-bits"
 import { DocumentView } from "@/components/DocumentView";
 import { Badge, PageHeader, Section } from "@/components/ui";
 import { prisma } from "@/lib/db";
+import { getBrand } from "@/lib/brand";
 import { getSettings } from "@/lib/settings";
 import { appUrl, formatDate, humanize } from "@/lib/utils";
 
@@ -22,6 +23,7 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
     getSettings(),
   ]);
   if (!q) notFound();
+  const brand = await getBrand(q.brandId);
   const emails = await prisma.emailLog.findMany({ where: { relatedId: q.id }, orderBy: { createdAt: "desc" } });
   const link = appUrl(`/q/${q.publicToken}`);
   const open = q.status === "DRAFT" || q.status === "SENT";
@@ -32,7 +34,7 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
         title={`Quotation ${q.number}`}
         subtitle={
           <span>
-            for <Link href={`/clients/${q.clientId}`} className="link">{q.client.name}</Link>
+            <span className="font-medium" style={{ color: brand.color }}>{brand.name}</span> · for <Link href={`/clients/${q.clientId}`} className="link">{q.client.name}</Link>
           </span>
         }
         actions={
@@ -48,6 +50,7 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
             <form action={sendQuotation.bind(null, q.id)}>
               <SubmitButton className="btn-secondary">{q.sentAt ? "Re-send email" : "Email to client"}</SubmitButton>
             </form>
+            <a href={`/q/${q.publicToken}/pdf`} target="_blank" className="btn-secondary">PDF</a>
             <PrintButton />
           </div>
         }
@@ -57,7 +60,7 @@ export default async function QuotationPage({ params }: PageProps<"/quotations/[
         <div className="xl:col-span-3">
           <DocumentView
             kind="QUOTATION"
-            settings={settings}
+            brand={brand}
             client={q.client}
             items={q.items}
             doc={{ ...q, dueOrValid: q.validUntil }}

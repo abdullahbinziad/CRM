@@ -1,3 +1,4 @@
+import { BrandField } from "@/components/BrandField";
 import { LineItemsEditor } from "@/components/LineItemsEditor";
 import { SubmitButton } from "@/components/client-bits";
 import { Field } from "@/components/ui";
@@ -22,6 +23,8 @@ export function InvoiceForm({
   currency,
   defaultTaxRate = 0,
   isNew,
+  brands,
+  brandId,
 }: {
   action: (fd: FormData) => Promise<void>;
   clients: { id: string; name: string; company: string | null }[];
@@ -30,10 +33,13 @@ export function InvoiceForm({
   currency: string;
   defaultTaxRate?: number;
   isNew?: boolean;
+  brands: { id: string; name: string }[];
+  brandId: string;
 }) {
   return (
     <form action={action} className="card space-y-6 p-6">
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-5">
+        <BrandField brands={brands} defaultId={brandId} locked={!isNew} />
         <Field label="Client *">
           <select name="clientId" required className="input" defaultValue={invoice?.clientId ?? defaultClientId ?? ""}>
             <option value="" disabled>Select…</option>

@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { emailBirthday, emailInvoice, emailQuotation, emailRenewalReminder } from "./emails";
+import { deliverPendingCampaigns } from "./newsletter";
 import { getSettings } from "./settings";
 import { addDays, startOfDay } from "./utils";
 
@@ -11,6 +12,7 @@ export type AutomationReport = {
   paymentReminders: number;
   renewalReminders: number;
   birthdayEmails: number;
+  newslettersResumed: number;
   errors: string[];
 };
 
@@ -28,6 +30,7 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
     paymentReminders: 0,
     renewalReminders: 0,
     birthdayEmails: 0,
+    newslettersResumed: 0,
     errors: [],
   };
   const today = startOfDay(now);
@@ -124,6 +127,9 @@ export async function runDailyAutomations(now = new Date()): Promise<AutomationR
       else report.errors.push(`Birthday ${id}: ${r.error ?? r.skipped}`);
     }
   }
+
+  // 6. Finish any newsletter that was interrupted while sending
+  report.newslettersResumed = await deliverPendingCampaigns();
 
   return report;
 }

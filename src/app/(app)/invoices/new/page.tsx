@@ -1,17 +1,18 @@
 import { createInvoice } from "@/actions/invoices";
 import { PageHeader } from "@/components/ui";
+import { getDefaultBrand, listBrands } from "@/lib/brand";
 import { prisma } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
 import { num } from "@/lib/utils";
 import { InvoiceForm } from "../InvoiceForm";
 
 export const metadata = { title: "New invoice" };
 
-export default async function NewInvoicePage({ searchParams }: PageProps<"/invoices/new">) {
+export default async function NewPage({ searchParams }: PageProps<"/invoices/new">) {
   const sp = await searchParams;
-  const [clients, settings] = await Promise.all([
+  const [clients, brand, brands] = await Promise.all([
     prisma.client.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, company: true } }),
-    getSettings(),
+    getDefaultBrand(),
+    listBrands(),
   ]);
   return (
     <>
@@ -19,9 +20,11 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
       <InvoiceForm
         action={createInvoice}
         clients={clients}
+        brands={brands}
+        brandId={brand.id}
         defaultClientId={typeof sp.clientId === "string" ? sp.clientId : undefined}
-        currency={settings.currencySymbol}
-        defaultTaxRate={num(settings.defaultTaxRate)}
+        currency={brand.currencySymbol}
+        defaultTaxRate={num(brand.defaultTaxRate)}
         isNew
       />
     </>

@@ -3,6 +3,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { emailPortalLink } from "@/lib/emails";
+import { brandFromForm } from "@/lib/brand";
 import { newToken, parseDateInput, str } from "@/lib/utils";
 import type { ClientKind, LeadStatus, ProjectType, UpdateType } from "@/generated/prisma/enums";
 import { revalidatePath } from "next/cache";
@@ -29,7 +30,8 @@ export async function createClient(fd: FormData) {
   await requireUser();
   const data = clientData(fd);
   if (!data.name) go("/clients/new", { error: "Name is required" });
-  const c = await prisma.client.create({ data: { ...data, portalToken: newToken() } });
+  const brand = await brandFromForm(fd);
+  const c = await prisma.client.create({ data: { ...data, brandId: brand.id, portalToken: newToken(), unsubscribeToken: newToken() } });
   go(`/clients/${c.id}`, { ok: `${data.kind === "LEAD" ? "Lead" : "Client"} created` });
 }
 
@@ -37,7 +39,8 @@ export async function updateClient(id: string, fd: FormData) {
   await requireUser();
   const data = clientData(fd);
   if (!data.name) go(`/clients/${id}/edit`, { error: "Name is required" });
-  await prisma.client.update({ where: { id }, data });
+  const brand = await brandFromForm(fd);
+  await prisma.client.update({ where: { id }, data: { ...data, brandId: brand.id } });
   go(`/clients/${id}`, { ok: "Saved" });
 }
 
@@ -87,9 +90,11 @@ export async function createProject(clientId: string, fd: FormData) {
   await requireUser();
   const name = str(fd.get("name"));
   if (!name) go(`/clients/${clientId}`, { error: "Project name is required" });
+  const brand = await brandFromForm(fd);
   const p = await prisma.project.create({
     data: {
       clientId,
+      brandId: brand.id,
       name,
       type: (str(fd.get("type")) ?? "WEBSITE") as ProjectType,
       url: str(fd.get("url")),

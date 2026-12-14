@@ -1,4 +1,5 @@
 import type { Subscription } from "@/generated/prisma/client";
+import { BrandField } from "@/components/BrandField";
 import { SubmitButton } from "@/components/client-bits";
 import { Field } from "@/components/ui";
 import { num, toDateInput } from "@/lib/utils";
@@ -10,6 +11,8 @@ export function SubscriptionForm({
   sub,
   defaultClientId,
   currency,
+  brands,
+  brandId,
 }: {
   action: (fd: FormData) => Promise<void>;
   clients: { id: string; name: string; company: string | null }[];
@@ -17,10 +20,14 @@ export function SubscriptionForm({
   sub?: Subscription;
   defaultClientId?: string;
   currency: string;
+  brands: { id: string; name: string }[];
+  brandId: string;
 }) {
   return (
     <form action={action} className="card space-y-4 p-6">
       <div className="grid gap-4 sm:grid-cols-2">
+        <BrandField brands={brands} defaultId={brandId} />
+        <div className="hidden sm:block" />
         <Field label="Client *">
           <select name="clientId" required className="input" defaultValue={sub?.clientId ?? defaultClientId ?? ""}>
             <option value="" disabled>Select…</option>

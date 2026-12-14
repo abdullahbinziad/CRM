@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { logout } from "@/actions/auth";
+import { BrandSwitcher } from "@/components/BrandSwitcher";
 import { Flash, NavLink } from "@/components/client-bits";
 import { requireUser } from "@/lib/auth";
+import { getActiveBrand, listBrands } from "@/lib/brand";
 import { getSettings } from "@/lib/settings";
 
 const nav = [
@@ -11,19 +13,24 @@ const nav = [
   { href: "/invoices", label: "Invoices", icon: "৳" },
   { href: "/subscriptions", label: "Maintenance", icon: "↻" },
   { href: "/updates", label: "Update log", icon: "⇡" },
-  { href: "/emails", label: "Email log", icon: "✉" },
+  { href: "/blog", label: "Blog", icon: "✍" },
+  { href: "/newsletters", label: "Newsletters", icon: "✉" },
+  { href: "/emails", label: "Email log", icon: "≡" },
+  { href: "/brands", label: "Brands", icon: "◆" },
   { href: "/settings", label: "Settings", icon: "⚙" },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [user, settings] = await Promise.all([requireUser(), getSettings()]);
+  const [user, settings, brands, active] = await Promise.all([requireUser(), getSettings(), listBrands(), getActiveBrand()]);
+  const switcher = <BrandSwitcher brands={brands.map((b) => ({ id: b.id, name: b.name, color: b.color }))} activeId={active?.id ?? null} />;
   return (
     <div className="flex min-h-screen">
       <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white p-4 md:flex">
-        <div className="mb-6 px-2">
+        <div className="mb-4 px-2">
           <div className="text-lg font-bold text-indigo-700">{settings.companyName}</div>
-          <div className="text-xs text-slate-500">Agency CRM</div>
+          <div className="text-xs text-slate-500">Group CRM</div>
         </div>
+        <div className="mb-4">{switcher}</div>
         <nav className="flex-1 space-y-1">
           {nav.map((n) => (
             <NavLink key={n.href} href={n.href}>
@@ -42,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <div className="min-w-0 flex-1">
         <header className="no-print flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
-          <span className="font-bold text-indigo-700">{settings.companyName}</span>
+          <div className="w-48">{switcher}</div>
           <details className="relative">
             <summary className="btn-secondary list-none">Menu</summary>
             <div className="card absolute right-0 z-10 mt-2 w-56 p-2">

@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { redirect } from "next/navigation";
 import { go } from "./helpers";
 
 /** Client-facing: accept or decline a quotation from its public link. */
@@ -19,4 +20,18 @@ export async function respondToQuotation(token: string, decision: "ACCEPTED" | "
   go(`/q/${token}`, {
     ok: decision === "ACCEPTED" ? "Thank you! We've received your acceptance and will be in touch shortly." : "Thanks for letting us know.",
   });
+}
+
+/** Newsletter opt-out from the unsubscribe link. `subscribe` re-enables emails. */
+export async function setSubscription(token: string, subscribe: boolean) {
+  await prisma.client.update({ where: { unsubscribeToken: token }, data: { emailOptOut: !subscribe } });
+  go(`/unsubscribe/${token}`);
+}
+
+/** "Pay online" button on the public invoice page. */
+export async function payInvoiceOnline(token: string) {
+  const { startInvoicePayment } = await import("@/lib/sslcommerz");
+  const r = await startInvoicePayment(token);
+  if (r.url) redirect(r.url);
+  go(`/i/${token}`, { error: r.error ?? "Payment could not be started" });
 }

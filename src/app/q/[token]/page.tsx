@@ -1,20 +1,18 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { respondToQuotation } from "@/actions/public";
-import { Flash, PrintButton, SubmitButton } from "@/components/client-bits";
+import { Flash, SubmitButton } from "@/components/client-bits";
 import { DocumentView } from "@/components/DocumentView";
+import { getBrand } from "@/lib/brand";
 import { prisma } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
 
 export const metadata = { title: "Quotation", robots: { index: false } };
 
 export default async function PublicQuotation({ params }: PageProps<"/q/[token]">) {
   const { token } = await params;
-  const [q, settings] = await Promise.all([
-    prisma.quotation.findUnique({ where: { publicToken: token }, include: { client: true, items: { orderBy: { position: "asc" } } } }),
-    getSettings(),
-  ]);
+  const q = await prisma.quotation.findUnique({ where: { publicToken: token }, include: { client: true, items: { orderBy: { position: "asc" } } } });
   if (!q) notFound();
+  const brand = await getBrand(q.brandId);
   const canRespond = q.status === "SENT" || q.status === "DRAFT";
   return (
     <div className="min-h-screen bg-slate-100 px-4 py-8 print:bg-white print:p-0">
@@ -31,9 +29,9 @@ export default async function PublicQuotation({ params }: PageProps<"/q/[token]"
               </form>
             </>
           )}
-          <PrintButton />
+          <a href={`/q/${token}/pdf`} target="_blank" className="btn-secondary">Download PDF</a>
         </div>
-        <DocumentView kind="QUOTATION" settings={settings} client={q.client} items={q.items} doc={{ ...q, dueOrValid: q.validUntil }} />
+        <DocumentView kind="QUOTATION" brand={brand} client={q.client} items={q.items} doc={{ ...q, dueOrValid: q.validUntil }} />
       </div>
     </div>
   );

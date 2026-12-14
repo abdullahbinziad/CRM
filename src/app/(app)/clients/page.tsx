@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@/generated/prisma/client";
 import { Badge, Empty, PageHeader, Tabs } from "@/components/ui";
+import { clientsOfBrand, getActiveBrand } from "@/lib/brand";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 
@@ -10,7 +11,9 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
   const sp = await searchParams;
   const kind = sp.kind === "LEAD" || sp.kind === "CLIENT" ? sp.kind : "ALL";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const active = await getActiveBrand();
   const where: Prisma.ClientWhereInput = {
+    ...(active ? { AND: [clientsOfBrand(active.id)] } : {}),
     ...(kind !== "ALL" ? { kind } : {}),
     ...(q
       ? {
@@ -27,7 +30,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
     where,
     orderBy: { updatedAt: "desc" },
     take: 200,
-    include: { _count: { select: { invoices: true, quotations: true, subscriptions: true } } },
+    include: { brand: { select: { name: true } }, _count: { select: { invoices: true, quotations: true, subscriptions: true } } },
   });
   const qs = (k: string) => `/clients?${new URLSearchParams({ ...(k !== "ALL" ? { kind: k } : {}), ...(q ? { q } : {}) })}`;
 
@@ -60,6 +63,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
                 <th>Contact</th>
                 <th>Type</th>
                 <th>Source</th>
+                {!active && <th>Brand</th>}
                 <th>Activity</th>
                 <th>Added</th>
               </tr>
@@ -80,6 +84,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
                     {c.kind === "LEAD" && <Badge value={c.leadStatus} />}
                   </td>
                   <td className="text-slate-600">{c.source ?? "—"}</td>
+                  {!active && <td className="text-slate-500">{c.brand?.name ?? "—"}</td>}
                   <td className="text-xs text-slate-500">
                     {c._count.quotations} quotes · {c._count.invoices} invoices · {c._count.subscriptions} plans
                   </td>

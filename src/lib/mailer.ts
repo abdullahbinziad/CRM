@@ -27,7 +27,26 @@ export type SendEmailInput = {
   type: EmailType;
   clientId?: string | null;
   relatedId?: string | null;
+  brandId?: string | null;
+  /** Sender name/address for this brand; falls back to MAIL_FROM. */
+  fromName?: string | null;
+  fromEmail?: string | null;
+  replyTo?: string | null;
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  headers?: Record<string, string>;
 };
+
+function defaultFromAddress() {
+  const raw = process.env.MAIL_FROM || process.env.SMTP_USER || "";
+  const m = raw.match(/<([^>]+)>/);
+  return (m ? m[1] : raw).trim();
+}
+
+function buildFrom(input: SendEmailInput) {
+  const address = input.fromEmail || defaultFromAddress();
+  if (!input.fromName) return input.fromEmail || process.env.MAIL_FROM || process.env.SMTP_USER;
+  return { name: input.fromName, address };
+}
 
 /**
  * Sends an email via SMTP and records it in the EmailLog.
@@ -41,10 +60,13 @@ export async function sendEmail(input: SendEmailInput) {
   if (t) {
     try {
       await t.sendMail({
-        from: process.env.MAIL_FROM || process.env.SMTP_USER,
+        from: buildFrom(input),
         to: input.to,
+        replyTo: input.replyTo || undefined,
         subject: input.subject,
         html: input.html,
+        attachments: input.attachments,
+        headers: input.headers,
       });
       status = "SENT";
     } catch (e) {
@@ -64,6 +86,7 @@ export async function sendEmail(input: SendEmailInput) {
       error,
       clientId: input.clientId ?? null,
       relatedId: input.relatedId ?? null,
+      brandId: input.brandId ?? null,
     },
   });
 

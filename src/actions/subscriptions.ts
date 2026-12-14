@@ -1,6 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
+import { brandFromForm } from "@/lib/brand";
 import { addInterval, renewSubscription } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { emailInvoice, emailRenewalReminder } from "@/lib/emails";
@@ -28,7 +29,8 @@ export async function createSubscription(fd: FormData) {
   await requireUser();
   const f = parseForm(fd);
   if (!f.clientId || !f.name) go("/subscriptions/new", { error: "Client and plan name are required" });
-  const sub = await prisma.subscription.create({ data: { ...f, clientId: f.clientId, name: f.name } });
+  const brand = await brandFromForm(fd);
+  const sub = await prisma.subscription.create({ data: { ...f, brandId: brand.id, clientId: f.clientId, name: f.name } });
   await prisma.client.update({ where: { id: f.clientId }, data: { kind: "CLIENT" } });
   go(`/subscriptions/${sub.id}`, { ok: "Maintenance plan created" });
 }
@@ -37,7 +39,8 @@ export async function updateSubscription(id: string, fd: FormData) {
   await requireUser();
   const f = parseForm(fd);
   if (!f.clientId || !f.name) go(`/subscriptions/${id}`, { error: "Client and plan name are required" });
-  await prisma.subscription.update({ where: { id }, data: { ...f, clientId: f.clientId, name: f.name } });
+  const brand = await brandFromForm(fd);
+  await prisma.subscription.update({ where: { id }, data: { ...f, brandId: brand.id, clientId: f.clientId, name: f.name } });
   go(`/subscriptions/${id}`, { ok: "Saved" });
 }
 

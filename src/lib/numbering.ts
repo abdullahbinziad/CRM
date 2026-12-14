@@ -1,7 +1,7 @@
 import { prisma } from "./db";
 
 /** Atomically allocate the next document number, e.g. INV-2026-0007. */
-export async function nextNumber(prefix: "INV" | "QT") {
+export async function nextNumber(prefix: string) {
   const year = new Date().getUTCFullYear();
   const key = `${prefix}-${year}`;
   const counter = await prisma.counter.upsert({

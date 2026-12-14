@@ -27,11 +27,13 @@ export function invoiceBalance(inv: { total: unknown; amountPaid: unknown }) {
 export async function convertQuotationToInvoice(quotationId: string, dueInDays = 7) {
   const q = await prisma.quotation.findUniqueOrThrow({ where: { id: quotationId }, include: { items: true, invoice: true } });
   if (q.invoice) return q.invoice;
-  const number = await nextNumber("INV");
+  const brand = await prisma.brand.findUniqueOrThrow({ where: { id: q.brandId }, select: { invoicePrefix: true } });
+  const number = await nextNumber(brand.invoicePrefix);
   const invoice = await prisma.$transaction(async (tx) => {
     const created = await tx.invoice.create({
       data: {
         number,
+        brandId: q.brandId,
         clientId: q.clientId,
         quotationId: q.id,
         title: q.title,
@@ -77,13 +79,15 @@ export async function renewSubscription(subscriptionId: string) {
   const sub = await prisma.subscription.findUniqueOrThrow({ where: { id: subscriptionId }, include: { project: true } });
   const periodStart = sub.endDate > new Date() ? sub.endDate : new Date();
   const periodEnd = addInterval(periodStart, sub.interval);
-  const number = await nextNumber("INV");
+  const brand = await prisma.brand.findUniqueOrThrow({ where: { id: sub.brandId }, select: { invoicePrefix: true } });
+  const number = await nextNumber(brand.invoicePrefix);
   const price = num(sub.price);
   const fmt = (d: Date) => d.toISOString().slice(0, 10);
   return prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.create({
       data: {
         number,
+        brandId: sub.brandId,
         clientId: sub.clientId,
         subscriptionId: sub.id,
         title: `${sub.name} renewal`,

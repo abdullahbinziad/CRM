@@ -3,7 +3,12 @@
 A CRM for running an IT agency: leads and clients, online quotations, invoices and payments,
 recurring maintenance plans, a client-facing update log and portal, and automatic follow-up emails.
 
-## Features (MVP)
+## Features
+
+- **Brands (workspaces)**: one group company, many brands (e.g. Flexo Host, Flex Software). Each brand has its own logo, colour, contact details, invoice/quotation numbering, payment instructions, email sender and SSLCommerz account. Switch brand in the sidebar, or choose "All brands" for the group view. Clients are shared across the group.
+- **PDF** invoices and quotations with the brand's logo (download link, and attached to emails).
+- **SSLCommerz online payment** from the invoice link (cards, bKash, Nagad, Rocket, net banking). Payments are verified with SSLCommerz's validation API before they are recorded, and a receipt is emailed.
+- **Blog** per brand (public at `/b/<brand-slug>`) and **newsletters** to clients and/or leads of one brand or the whole group, with unsubscribe links.
 
 - **Clients & leads**: track people who enquired but haven't bought yet (lead status: new → contacted → quoted → won/lost), notes timeline, birthday, source.
 - **Quotations**: line items, discount, VAT; share a private link where the client can **accept or decline online**; convert to an invoice in one click.
@@ -13,7 +18,7 @@ recurring maintenance plans, a client-facing update log and portal, and automati
 - **Client portal**: a private link per client showing amount due, invoices, maintenance plans with remaining time, and the update history.
 - **Emails**: quotation, invoice, payment receipt, portal link. **Automations** (daily cron): follow-ups for quotations that weren't accepted, payment reminders, renewal reminders before a plan expires, birthday wishes, and marking invoices overdue. Every email is recorded in the email log.
 
-Phase 2 ideas: newsletter / blog campaigns, online payment gateway (SSLCommerz/bKash), Bangla UI, file attachments, PDF attachments in emails, task/ticket tracking.
+Next ideas: manual payment submission by clients (bKash TrxID upload), Bangla UI, task/ticket tracking.
 
 ## Tech stack
 
@@ -36,6 +41,13 @@ Open http://localhost:3000 and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Th
 
 Set the `SMTP_*` and `MAIL_FROM` variables. Without `SMTP_HOST`, emails are not sent; they are
 only written to the email log, which is handy for development.
+
+## SSLCommerz
+
+In **Brands → (brand) → SSLCommerz**, tick "Let clients pay online", enter the Store ID and Store password,
+and keep "Sandbox" ticked while testing (free sandbox account at developer.sslcommerz.com). Untick
+Sandbox with your live credentials to go live. `APP_URL` must be the public HTTPS address, because
+SSLCommerz sends the customer back to `APP_URL/api/payments/sslcommerz/...`.
 
 ## Daily automations
 

@@ -1,3 +1,4 @@
+import { BrandField } from "@/components/BrandField";
 import { LineItemsEditor } from "@/components/LineItemsEditor";
 import { SubmitButton } from "@/components/client-bits";
 import { Field } from "@/components/ui";
@@ -22,6 +23,8 @@ export function QuotationForm({
   currency,
   defaultTaxRate = 0,
   isNew,
+  brands,
+  brandId,
 }: {
   action: (fd: FormData) => Promise<void>;
   clients: { id: string; name: string; company: string | null }[];
@@ -30,10 +33,13 @@ export function QuotationForm({
   currency: string;
   defaultTaxRate?: number;
   isNew?: boolean;
+  brands: { id: string; name: string }[];
+  brandId: string;
 }) {
   return (
     <form action={action} className="card space-y-6 p-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-4">
+        <BrandField brands={brands} defaultId={brandId} locked={!isNew} />
         <Field label="Client / lead *">
           <select name="clientId" required className="input" defaultValue={quotation?.clientId ?? defaultClientId ?? ""}>
             <option value="" disabled>Select…</option>

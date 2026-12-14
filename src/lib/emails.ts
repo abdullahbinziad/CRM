@@ -1,22 +1,32 @@
+import { getBrand, type BrandInfo } from "./brand";
 import { prisma } from "./db";
-import { layout } from "./email-templates";
+import { brandSender, layout } from "./email-templates";
 import { sendEmail } from "./mailer";
+import { invoicePdf, quotationPdf } from "./pdf";
 import { getSettings } from "./settings";
 import { appUrl, daysBetween, formatDate, formatMoney, num } from "./utils";
 
-type Result = { ok: boolean; error?: string | null; skipped?: string };
+type Result = { ok: boolean; status?: string; error?: string | null; skipped?: string };
+
+async function pdfAttachment(make: () => Promise<{ buffer: Buffer; filename: string }>) {
+  try {
+    const { buffer, filename } = await make();
+    return [{ filename, content: buffer, contentType: "application/pdf" }];
+  } catch (e) {
+    console.error("PDF generation failed", e);
+    return undefined;
+  }
+}
 
 export async function emailQuotation(quotationId: string, opts: { followUp?: boolean } = {}): Promise<Result> {
-  const [settings, q] = await Promise.all([
-    getSettings(),
-    prisma.quotation.findUniqueOrThrow({ where: { id: quotationId }, include: { client: true } }),
-  ]);
+  const q = await prisma.quotation.findUniqueOrThrow({ where: { id: quotationId }, include: { client: true } });
+  const brand = await getBrand(q.brandId);
   if (!q.client.email) return { ok: false, skipped: "Client has no email address" };
   const link = appUrl(`/q/${q.publicToken}`);
-  const total = formatMoney(q.total, settings.currencySymbol);
+  const total = formatMoney(q.total, brand.currencySymbol);
   const subject = opts.followUp
     ? `Following up: quotation ${q.number} - ${q.title}`
-    : `Quotation ${q.number} from ${settings.companyName}`;
+    : `Quotation ${q.number} from ${brand.name}`;
   const paragraphs = opts.followUp
     ? [
         `Hi ${q.client.name},`,
@@ -25,22 +35,24 @@ export async function emailQuotation(quotationId: string, opts: { followUp?: boo
       ]
     : [
         `Hi ${q.client.name},`,
-        `Thank you for your interest in ${settings.companyName}. Please find our quotation "${q.title}" for ${total}.`,
-        `You can review the details and accept it online using the button below.`,
+        `Thank you for your interest in ${brand.name}. Please find our quotation "${q.title}" for ${total} attached.`,
+        `You can also review the details and accept it online using the button below.`,
         q.validUntil ? `This quotation is valid until ${formatDate(q.validUntil)}.` : "",
       ];
-  const html = layout(settings, {
+  const html = layout(brand, {
     heading: opts.followUp ? "Just checking in" : `Quotation ${q.number}`,
     paragraphs: paragraphs.filter(Boolean),
     button: { label: "View quotation", url: link },
   });
   const res = await sendEmail({
+    ...brandSender(brand),
     to: q.client.email,
     subject,
     html,
     type: opts.followUp ? "QUOTATION_FOLLOW_UP" : "QUOTATION",
     clientId: q.clientId,
     relatedId: q.id,
+    attachments: await pdfAttachment(() => quotationPdf(q.id)),
   });
   if (res.ok) {
     if (opts.followUp) {
@@ -62,45 +74,47 @@ export async function emailQuotation(quotationId: string, opts: { followUp?: boo
 }
 
 export async function emailInvoice(invoiceId: string, opts: { reminder?: boolean } = {}): Promise<Result> {
-  const [settings, inv] = await Promise.all([
-    getSettings(),
-    prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { client: true } }),
-  ]);
+  const inv = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { client: true } });
+  const brand = await getBrand(inv.brandId);
   if (!inv.client.email) return { ok: false, skipped: "Client has no email address" };
+  const sym = brand.currencySymbol;
   const balance = num(inv.total) - num(inv.amountPaid);
   const link = appUrl(`/i/${inv.publicToken}`);
   const due = inv.dueDate ? formatDate(inv.dueDate) : null;
   const overdueDays = inv.dueDate ? daysBetween(inv.dueDate, new Date()) : 0;
+  const payOnline = brand.sslEnabled ? " You can pay online with card, bKash, Nagad or internet banking from the invoice page." : "";
   const subject = opts.reminder
     ? `Payment reminder: invoice ${inv.number}${overdueDays > 0 ? " is overdue" : ""}`
-    : `Invoice ${inv.number} from ${settings.companyName}`;
+    : `Invoice ${inv.number} from ${brand.name}`;
   const paragraphs = opts.reminder
     ? [
         `Hi ${inv.client.name},`,
         overdueDays > 0
-          ? `This is a friendly reminder that invoice ${inv.number} was due on ${due} and ${formatMoney(balance, settings.currencySymbol)} is still outstanding.`
-          : `This is a friendly reminder that invoice ${inv.number} for ${formatMoney(balance, settings.currencySymbol)} is due${due ? ` on ${due}` : ""}.`,
-        settings.paymentInstructions ? `Payment details: ${settings.paymentInstructions}` : "",
+          ? `This is a friendly reminder that invoice ${inv.number} was due on ${due} and ${formatMoney(balance, sym)} is still outstanding.${payOnline}`
+          : `This is a friendly reminder that invoice ${inv.number} for ${formatMoney(balance, sym)} is due${due ? ` on ${due}` : ""}.${payOnline}`,
+        brand.paymentInstructions ? `Payment details: ${brand.paymentInstructions}` : "",
         `If you have already paid, please ignore this email or reply with the payment reference.`,
       ]
     : [
         `Hi ${inv.client.name},`,
-        `Please find invoice ${inv.number} for "${inv.title}". Amount due: ${formatMoney(balance, settings.currencySymbol)}${due ? `, due by ${due}` : ""}.`,
-        settings.paymentInstructions ? `Payment details: ${settings.paymentInstructions}` : "",
-        `Thank you for working with ${settings.companyName}.`,
+        `Please find invoice ${inv.number} for "${inv.title}" attached. Amount due: ${formatMoney(balance, sym)}${due ? `, due by ${due}` : ""}.${payOnline}`,
+        brand.paymentInstructions ? `Payment details: ${brand.paymentInstructions}` : "",
+        `Thank you for working with ${brand.name}.`,
       ];
-  const html = layout(settings, {
+  const html = layout(brand, {
     heading: opts.reminder ? "Payment reminder" : `Invoice ${inv.number}`,
     paragraphs: paragraphs.filter(Boolean),
-    button: { label: "View invoice", url: link },
+    button: { label: brand.sslEnabled ? "View & pay invoice" : "View invoice", url: link },
   });
   const res = await sendEmail({
+    ...brandSender(brand),
     to: inv.client.email,
     subject,
     html,
     type: opts.reminder ? "PAYMENT_REMINDER" : "INVOICE",
     clientId: inv.clientId,
     relatedId: inv.id,
+    attachments: await pdfAttachment(() => invoicePdf(inv.id)),
   });
   if (res.ok) {
     await prisma.invoice.update({
@@ -114,25 +128,22 @@ export async function emailInvoice(invoiceId: string, opts: { reminder?: boolean
 }
 
 export async function emailPaymentReceipt(paymentId: string): Promise<Result> {
-  const [settings, p] = await Promise.all([
-    getSettings(),
-    prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { invoice: { include: { client: true } } } }),
-  ]);
+  const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { invoice: { include: { client: true } } } });
+  const brand = await getBrand(p.invoice.brandId);
   const client = p.invoice.client;
   if (!client.email) return { ok: false, skipped: "Client has no email address" };
   const balance = num(p.invoice.total) - num(p.invoice.amountPaid);
-  const html = layout(settings, {
+  const html = layout(brand, {
     heading: "Payment received",
     paragraphs: [
       `Hi ${client.name},`,
-      `We have received your payment of ${formatMoney(p.amount, settings.currencySymbol)} for invoice ${p.invoice.number} on ${formatDate(p.paidAt)}. Thank you!`,
-      balance > 0
-        ? `Remaining balance: ${formatMoney(balance, settings.currencySymbol)}.`
-        : `This invoice is now fully paid.`,
+      `We have received your payment of ${formatMoney(p.amount, brand.currencySymbol)} for invoice ${p.invoice.number} on ${formatDate(p.paidAt)}. Thank you!`,
+      balance > 0 ? `Remaining balance: ${formatMoney(balance, brand.currencySymbol)}.` : `This invoice is now fully paid.`,
     ],
     button: { label: "View invoice", url: appUrl(`/i/${p.invoice.publicToken}`) },
   });
   return sendEmail({
+    ...brandSender(brand),
     to: client.email,
     subject: `Payment received for invoice ${p.invoice.number}`,
     html,
@@ -143,13 +154,11 @@ export async function emailPaymentReceipt(paymentId: string): Promise<Result> {
 }
 
 export async function emailRenewalReminder(subscriptionId: string): Promise<Result> {
-  const [settings, sub] = await Promise.all([
-    getSettings(),
-    prisma.subscription.findUniqueOrThrow({ where: { id: subscriptionId }, include: { client: true, project: true } }),
-  ]);
+  const sub = await prisma.subscription.findUniqueOrThrow({ where: { id: subscriptionId }, include: { client: true, project: true } });
+  const brand = await getBrand(sub.brandId);
   if (!sub.client.email) return { ok: false, skipped: "Client has no email address" };
   const days = daysBetween(new Date(), sub.endDate);
-  const html = layout(settings, {
+  const html = layout(brand, {
     heading: "Your maintenance plan is ending soon",
     paragraphs: [
       `Hi ${sub.client.name},`,
@@ -159,6 +168,7 @@ export async function emailRenewalReminder(subscriptionId: string): Promise<Resu
     button: { label: "Open your client portal", url: appUrl(`/portal/${sub.client.portalToken}`) },
   });
   const res = await sendEmail({
+    ...brandSender(brand),
     to: sub.client.email,
     subject: `Maintenance renewal: ${sub.name} ${days > 0 ? `expires on ${formatDate(sub.endDate)}` : "has expired"}`,
     html,
@@ -170,23 +180,42 @@ export async function emailRenewalReminder(subscriptionId: string): Promise<Resu
   return res;
 }
 
+/** The brand a client "belongs to" for group-level emails (birthday, portal). */
+async function clientBrand(client: { brandId: string | null }): Promise<BrandInfo> {
+  if (client.brandId) return getBrand(client.brandId);
+  const first = await prisma.brand.findFirst({ where: { archived: false }, orderBy: { createdAt: "asc" }, select: { id: true } });
+  if (!first) throw new Error("No brand configured");
+  return getBrand(first.id);
+}
+
 export async function emailBirthday(clientId: string): Promise<Result> {
-  const [settings, client] = await Promise.all([getSettings(), prisma.client.findUniqueOrThrow({ where: { id: clientId } })]);
+  const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId } });
   if (!client.email) return { ok: false, skipped: "Client has no email address" };
-  const html = layout(settings, {
+  const [brand, settings] = await Promise.all([clientBrand(client), getSettings()]);
+  const html = layout(brand, {
     heading: `Happy Birthday, ${client.name}! 🎉`,
     paragraphs: [
       `Everyone at ${settings.companyName} wishes you a wonderful birthday and a great year ahead.`,
       `Thank you for being part of our journey. We're always here if you need anything for your business.`,
     ],
+    unsubscribeUrl: appUrl(`/unsubscribe/${client.unsubscribeToken}`),
   });
-  return sendEmail({ to: client.email, subject: `Happy Birthday from ${settings.companyName}!`, html, type: "BIRTHDAY", clientId: client.id, relatedId: client.id });
+  return sendEmail({
+    ...brandSender(brand),
+    to: client.email,
+    subject: `Happy Birthday from ${brand.name}!`,
+    html,
+    type: "BIRTHDAY",
+    clientId: client.id,
+    relatedId: client.id,
+  });
 }
 
 export async function emailPortalLink(clientId: string): Promise<Result> {
-  const [settings, client] = await Promise.all([getSettings(), prisma.client.findUniqueOrThrow({ where: { id: clientId } })]);
+  const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId } });
   if (!client.email) return { ok: false, skipped: "Client has no email address" };
-  const html = layout(settings, {
+  const brand = await clientBrand(client);
+  const html = layout(brand, {
     heading: "Your client portal",
     paragraphs: [
       `Hi ${client.name},`,
@@ -195,5 +224,5 @@ export async function emailPortalLink(clientId: string): Promise<Result> {
     ],
     button: { label: "Open client portal", url: appUrl(`/portal/${client.portalToken}`) },
   });
-  return sendEmail({ to: client.email, subject: `Your ${settings.companyName} client portal`, html, type: "PORTAL_LINK", clientId: client.id });
+  return sendEmail({ ...brandSender(brand), to: client.email, subject: `Your ${brand.name} client portal`, html, type: "PORTAL_LINK", clientId: client.id });
 }

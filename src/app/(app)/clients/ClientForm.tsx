@@ -1,14 +1,30 @@
 import type { Client } from "@/generated/prisma/client";
+import { BrandField } from "@/components/BrandField";
 import { SubmitButton } from "@/components/client-bits";
 import { Field } from "@/components/ui";
 import { toDateInput } from "@/lib/utils";
 
 const leadStatuses = ["NEW", "CONTACTED", "QUOTED", "NEGOTIATING", "WON", "LOST"];
 
-export function ClientForm({ action, client, defaultKind = "LEAD" }: { action: (fd: FormData) => Promise<void>; client?: Client; defaultKind?: string }) {
+export function ClientForm({
+  action,
+  client,
+  defaultKind = "LEAD",
+  brands,
+  brandId,
+}: {
+  action: (fd: FormData) => Promise<void>;
+  client?: Client;
+  defaultKind?: string;
+  brands: { id: string; name: string }[];
+  brandId: string;
+}) {
   return (
     <form action={action} className="card space-y-5 p-6">
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2 sm:w-1/2 sm:pr-2">
+          <BrandField brands={brands} defaultId={brandId} />
+        </div>
         <Field label="Type">
           <select name="kind" className="input" defaultValue={client?.kind ?? defaultKind}>
             <option value="LEAD">Lead (enquiry, not a customer yet)</option>
