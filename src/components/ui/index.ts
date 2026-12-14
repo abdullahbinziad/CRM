@@ -3,6 +3,7 @@ export { Avatar } from "./avatar";
 export { Badge } from "./badge";
 export { Card, DetailList, Section } from "./card";
 export { CopyButton } from "./copy-button";
+export { Dropdown, dropdownItemClass } from "./dropdown";
 export { Empty } from "./empty-state";
 export { Field, FormSection } from "./field";
 export { Flash } from "./flash";

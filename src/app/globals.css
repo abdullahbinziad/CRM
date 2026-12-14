@@ -114,3 +114,22 @@ body {
 .prose-post blockquote { @apply border-l-4 border-zinc-200 pl-4 italic text-zinc-600; }
 .prose-post code { @apply rounded bg-zinc-100 px-1 text-sm; }
 .prose-post img { @apply rounded-lg; }
+
+/* Slim, quiet scrollbar for dark panels such as the sidebar. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.12) transparent;
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: rgb(255 255 255 / 0.12);
+    border-radius: 9999px;
+  }
+  &:hover::-webkit-scrollbar-thumb {
+    background: rgb(255 255 255 / 0.25);
+  }
+}
