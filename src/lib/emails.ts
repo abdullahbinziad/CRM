@@ -166,7 +166,7 @@ export async function emailRenewalReminder(serviceId: string): Promise<Result> {
       `Your "${svc.name}"${svc.project ? ` service for ${svc.project.name}` : " service"} ${days > 0 ? `renews in ${days} day${days === 1 ? "" : "s"}` : "is due"} (${formatDate(svc.nextDueDate)}).`,
       `Renewing keeps everything running without interruption. You can see your services and pay invoices in your client portal.`,
     ],
-    button: { label: "Open your client portal", url: appUrl(`/portal/${svc.client.portalToken}`) },
+    button: { label: "Open your client portal", url: appUrl("/portal/services") },
   });
   const res = await sendEmail({
     ...brandSender(brand),
@@ -210,20 +210,4 @@ export async function emailBirthday(clientId: string): Promise<Result> {
     clientId: client.id,
     relatedId: client.id,
   });
-}
-
-export async function emailPortalLink(clientId: string): Promise<Result> {
-  const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId } });
-  if (!client.email) return { ok: false, skipped: "Client has no email address" };
-  const brand = await clientBrand(client);
-  const html = layout(brand, {
-    heading: "Your client portal",
-    paragraphs: [
-      `Hi ${client.name},`,
-      `You can now see your invoices, maintenance plans and every update we make to your website or software in your private client portal.`,
-      `Please keep this link private. It works without a password.`,
-    ],
-    button: { label: "Open client portal", url: appUrl(`/portal/${client.portalToken}`) },
-  });
-  return sendEmail({ ...brandSender(brand), to: client.email, subject: `Your ${brand.name} client portal`, html, type: "PORTAL_LINK", clientId: client.id });
 }

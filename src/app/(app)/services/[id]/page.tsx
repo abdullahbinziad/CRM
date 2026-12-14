@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Badge, Card, Empty, PageHeader, Section, SubmitButton } from "@/components/ui";
 import { productOptions } from "@/features/catalog/queries";
 import { productTypeMeta } from "@/features/catalog/constants";
-import { deleteService, invoiceNextPeriod, sendRenewalReminder, setServiceStatus, updateService } from "@/features/services/actions";
+import { approveCancellation, deleteService, dismissCancellation, invoiceNextPeriod, sendRenewalReminder, setServiceStatus, updateService } from "@/features/services/actions";
 import { SERVICE_STATUSES } from "@/features/services/constants";
 import { DueLabel } from "@/features/services/components/due-label";
 import { ServiceForm } from "@/features/services/components/service-form";
@@ -130,6 +130,24 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
         </div>
 
         <div className="space-y-6">
+          {service.cancelRequestedAt && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <div className="font-semibold">Cancellation requested</div>
+              <p className="mt-1">
+                The client asked on {formatDate(service.cancelRequestedAt)} to cancel{" "}
+                {service.cancelWhen === "IMMEDIATELY" ? "right away" : "at the end of the current period"}
+                {service.cancelReason ? `: “${service.cancelReason}”` : "."}
+              </p>
+              {!service.autoRenew && service.status !== "CANCELLED" && <p className="mt-1 text-xs">Approved. It will not renew and is cancelled on its due date.</p>}
+              {service.status !== "CANCELLED" && service.autoRenew && (
+                <div className="mt-3 flex gap-2">
+                  <form action={approveCancellation.bind(null, service.id)}><SubmitButton className="btn-primary btn-sm">Approve</SubmitButton></form>
+                  <form action={dismissCancellation.bind(null, service.id)}><SubmitButton className="btn-secondary btn-sm">Dismiss</SubmitButton></form>
+                </div>
+              )}
+            </div>
+          )}
+
           {recurring && service.status !== "CANCELLED" && (
             <Section title="Billing">
               <form action={invoiceNextPeriod.bind(null, service.id)} className="space-y-3 p-5 text-sm">
@@ -185,12 +203,6 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
               </select>
               <input name="reason" className="input" placeholder="Reason (for cancellations)" />
               <SubmitButton className="btn-secondary w-full">Update status</SubmitButton>
-              {service.cancelRequestedAt && (
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  Client asked to cancel on {formatDate(service.cancelRequestedAt)}
-                  {service.cancelReason ? `: ${service.cancelReason}` : "."}
-                </p>
-              )}
             </form>
           </Section>
 

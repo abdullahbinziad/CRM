@@ -1,10 +1,10 @@
 import { confirmPayment, markOnlinePayment } from "@/lib/sslcommerz";
 import { appUrl } from "@/lib/utils";
 
-function back(token: string | null | undefined, msg: { ok?: string; error?: string }) {
-  if (!token) return Response.redirect(appUrl("/"), 303);
+function back(path: string | null | undefined, msg: { ok?: string; error?: string }) {
+  if (!path || !path.startsWith("/")) return Response.redirect(appUrl("/"), 303);
   const q = new URLSearchParams(msg as Record<string, string>);
-  return Response.redirect(appUrl(`/i/${token}?${q}`), 303);
+  return Response.redirect(appUrl(`${path}${path.includes("?") ? "&" : "?"}${q}`), 303);
 }
 
 /** SSLCommerz posts here: success / fail / cancel (browser) and ipn (server-to-server). */
@@ -28,7 +28,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/payments/ss
 
   if (result === "success" && tranId && valId) {
     const r = await confirmPayment(tranId, valId);
-    return back(r.invoiceToken, r.ok ? { ok: r.message } : { error: r.message });
+    return back(r.back, r.ok ? { ok: r.message } : { error: r.message });
   }
   if (result === "cancel") {
     return back(await markOnlinePayment(tranId, "CANCELLED"), { error: "Payment was cancelled." });

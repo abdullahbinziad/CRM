@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addNote, convertToClient, createProject, deleteClient, regeneratePortalToken, sendPortalLink, setLeadStatus } from "@/actions/clients";
-import { CopyButton, SubmitButton } from "@/components/ui";
+import { addNote, convertToClient, createProject, deleteClient, setLeadStatus } from "@/actions/clients";
+import { PortalAccessCard } from "@/features/portal/components/portal-access-card";
+import { SubmitButton } from "@/components/ui";
 import { Badge, Empty, Field, PageHeader, Section } from "@/components/ui";
 import { DueLabel } from "@/features/services/components/due-label";
 import { cycleSuffix } from "@/lib/billing-cycle";
 import { prisma } from "@/lib/db";
 import { getDefaultBrand } from "@/lib/brand";
-import { appUrl, formatDate, formatMoney, humanize, num } from "@/lib/utils";
+import { formatDate, formatMoney, humanize, num } from "@/lib/utils";
 
 export default async function ClientPage({ params }: PageProps<"/clients/[id]">) {
   const { id } = await params;
@@ -31,7 +32,6 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
   const due = client.invoices
     .filter((i) => ["SENT", "PARTIAL", "OVERDUE"].includes(i.status))
     .reduce((s, i) => s + num(i.total) - num(i.amountPaid), 0);
-  const portal = appUrl(`/portal/${client.portalToken}`);
 
   return (
     <>
@@ -85,22 +85,7 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
             )}
           </section>
 
-          <Section title="Client portal">
-            <div className="space-y-3 p-4 text-sm">
-              <p className="text-zinc-600">A private link where the client sees invoices, maintenance plans and the update log. No password needed.</p>
-              <div className="break-all rounded bg-zinc-50 p-2 font-mono text-xs">{portal}</div>
-              <div className="flex flex-wrap gap-2">
-                <CopyButton text={portal} />
-                <a href={portal} target="_blank" className="btn-secondary">Open</a>
-                <form action={sendPortalLink.bind(null, client.id)}>
-                  <SubmitButton className="btn-secondary">Email link</SubmitButton>
-                </form>
-                <form action={regeneratePortalToken.bind(null, client.id)}>
-                  <SubmitButton className="btn-danger" confirm="Create a new link? The old link will stop working.">Reset link</SubmitButton>
-                </form>
-              </div>
-            </div>
-          </Section>
+          <PortalAccessCard client={client} />
 
           <Section title="Notes & activity">
             <form action={addNote.bind(null, client.id)} className="space-y-2 border-b border-zinc-100 p-4">

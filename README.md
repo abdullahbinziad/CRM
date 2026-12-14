@@ -17,8 +17,8 @@ recurring maintenance plans, a client-facing update log and portal, and automati
 - **Products catalog**: each brand has its own products (maintenance, ad campaigns, development, digital products), grouped, one-time or recurring with a price per billing cycle. Pick them as line items on quotations and invoices.
 - **Services**: what each client has bought, from a product or custom. Tracks status (pending, active, on hold, completed, cancelled) and the next due date. "Create renewal invoice" bills the next period once; paying it moves the due date forward. Maintenance services carry their own update log.
 - **Update log**: record every update and version upgrade on a client's website or software; choose what the client can see.
-- **Client portal**: a private link per client showing amount due, invoices, services with time to renewal and each service's update log.
-- **Emails**: quotation, invoice, payment receipt, portal link. **Automations** (daily cron): follow-ups for quotations that weren't accepted, payment reminders, renewal reminders before a plan expires, birthday wishes, and marking invoices overdue. Every email is recorded in the email log.
+- **Client portal with login** (`/portal`): the team invites a client from the client's page; the client sets a password from the email (or signs in with a one-time email link, or resets a forgotten password). Each client sees only their own services, renewal dates and update logs, invoices, quotations and proposals. Clients can **order services** from the brand's catalog (products marked "Show in portal"), **pay several invoices of one brand in one SSLCommerz checkout**, and **request cancellation** (now or at the end of the paid period), which the team approves or dismisses on the service page (unpaid invoices of a cancelled service are cancelled with it). Turning portal access off signs the client out everywhere. Single-document links (`/i/`, `/q/`, `/p/`) still work without a login.
+- **Emails**: quotation, invoice, payment receipt, portal invite and sign-in links. **Automations** (daily cron): follow-ups for quotations that weren't accepted, payment reminders, renewal reminders before a plan expires, birthday wishes, and marking invoices overdue. Every email is recorded in the email log.
 
 Next ideas: manual payment submission by clients (bKash TrxID upload), Bangla UI, task/ticket tracking.
 
@@ -105,6 +105,7 @@ npm install && npm run db:deploy && npm run build && npm start
 
 - `src/components/ui` shared building blocks (buttons are CSS utilities in `globals.css`; badges, cards, fields, tabs, empty states, flash messages).
 - `src/components/layout` the sidebar, top header (workspace switcher, account menu), navigation config and mobile drawer.
-- `src/features/<area>` one folder per business area (`catalog`, `services`, `updates`, `proposals`): server actions, queries, form parsing, constants and that area's components.
-- `src/app` routes only; pages compose features.
+- `src/features/<area>` one folder per business area (`catalog`, `services`, `updates`, `proposals`, `portal`): server actions, queries, form parsing, constants and that area's components.
+- `src/app` routes only; pages compose features. `src/app/portal/(auth)` holds the client sign-in pages and `src/app/portal/(app)` the signed-in portal.
+- `src/features/portal` client sessions (a separate signed cookie with a version that is bumped on password change or when access is turned off), one-time hashed email tokens, rate-limited sign-in, orders and multi-invoice payment.
 - `src/lib` cross-cutting helpers (database, auth, brands, email, PDFs, billing cycles).
