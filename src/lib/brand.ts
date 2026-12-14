@@ -7,13 +7,14 @@ import { prisma } from "./db";
 export const BRAND_COOKIE = "crm_brand";
 
 /** Brand data safe to pass around (without the logo bytes or gateway password). */
-export type BrandInfo = Omit<Brand, "logo" | "sslStorePassword">;
+export type BrandInfo = Omit<Brand, "logo" | "signature" | "sslStorePassword">;
 
 const brandSelect = {
   id: true, name: true, slug: true, color: true, logoMime: true, logoVersion: true, email: true, phone: true,
   address: true, website: true, currencySymbol: true, defaultTaxRate: true, paymentInstructions: true,
   invoicePrefix: true, quotePrefix: true, proposalPrefix: true, mailFromName: true, mailFromEmail: true, sslEnabled: true,
   sslSandbox: true, sslStoreId: true, archived: true, createdAt: true,
+  signatureMime: true, signatureVersion: true, signatoryName: true, signatoryTitle: true,
 } satisfies Prisma.BrandSelect;
 
 export const listBrands = cache(async (includeArchived = false) =>
@@ -62,6 +63,10 @@ export function clientsOfBrand(brandId: string): Prisma.ClientWhereInput {
 
 export function logoUrl(brand: Pick<BrandInfo, "id" | "logoMime" | "logoVersion">) {
   return brand.logoMime ? `/api/brands/${brand.id}/logo?v=${brand.logoVersion}` : null;
+}
+
+export function signatureUrl(brand: Pick<BrandInfo, "id" | "signatureMime" | "signatureVersion">) {
+  return brand.signatureMime ? `/api/brands/${brand.id}/signature?v=${brand.signatureVersion}` : null;
 }
 
 /** Brand id posted by a form, falling back to the active/default brand. */

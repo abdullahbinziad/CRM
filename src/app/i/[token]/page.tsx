@@ -5,7 +5,7 @@ import { Flash, SubmitButton } from "@/components/ui";
 import { DocumentView } from "@/components/documents/document-view";
 import { getBrand } from "@/lib/brand";
 import { prisma } from "@/lib/db";
-import { formatDate, formatMoney, humanize, num } from "@/lib/utils";
+import { formatMoney, num } from "@/lib/utils";
 
 export const metadata = { title: "Invoice", robots: { index: false } };
 
@@ -40,21 +40,7 @@ export default async function PublicInvoice({ params }: PageProps<"/i/[token]">)
           client={inv.client}
           items={inv.items}
           doc={{ ...inv, dueOrValid: inv.dueDate }}
-          extra={
-            inv.payments.length > 0 && (
-              <div className="mt-8 border-t border-zinc-200 pt-6 text-sm">
-                <div className="label">Payments received</div>
-                <ul className="space-y-1">
-                  {inv.payments.map((p) => (
-                    <li key={p.id} className="flex justify-between">
-                      <span>{formatDate(p.paidAt)} · {humanize(p.method)}{p.reference ? ` · ${p.reference}` : ""}</span>
-                      <span>{formatMoney(p.amount, brand.currencySymbol)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          }
+          payments={inv.payments}
         />
       </div>
     </div>

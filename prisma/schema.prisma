@@ -41,6 +41,12 @@ model Brand {
   logo                Bytes?
   logoMime            String?
   logoVersion         Int      @default(0)
+  /// Authorized signature shown on invoices and quotations (PNG with a transparent background works best).
+  signature           Bytes?
+  signatureMime       String?
+  signatureVersion    Int      @default(0)
+  signatoryName       String?
+  signatoryTitle      String?
   email               String?
   phone               String?
   address             String?
@@ -108,6 +114,13 @@ model Client {
   notesText        String?
   emailOptOut      Boolean    @default(false)
   portalToken      String     @unique
+  /// Client portal sign-in (email + password). Access is off until an admin invites the client.
+  portalEnabled    Boolean    @default(false)
+  passwordHash     String?
+  /// Bumped on password change or when access is revoked, which signs out every portal session.
+  sessionVersion   Int        @default(0)
+  portalInvitedAt  DateTime?
+  lastLoginAt      DateTime?
   unsubscribeToken String     @unique
   brandId          String?
   brand            Brand?     @relation(fields: [brandId], references: [id], onDelete: SetNull)
@@ -122,6 +135,7 @@ model Client {
   notes              ClientNote[]
   emails             EmailLog[]
   campaignRecipients CampaignRecipient[]
+  authTokens         ClientAuthToken[]
 
   @@index([kind])
 }
@@ -450,6 +464,10 @@ model Service {
   lastReminderAt    DateTime?
   cancelRequestedAt DateTime?
   cancelReason      String?
+  /// IMMEDIATELY or END_OF_PERIOD, chosen by the client in the portal.
+  cancelWhen        String?
+  /// Set when the client ordered this service from the portal.
+  orderedAt         DateTime?
   cancelledAt       DateTime?
   completedAt       DateTime?
   createdAt         DateTime      @default(now())
@@ -533,19 +551,23 @@ enum OnlinePaymentStatus {
 }
 
 model OnlinePayment {
-  id        String              @id @default(cuid())
-  invoiceId String
-  invoice   Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  tranId    String              @unique
-  amount    Decimal             @db.Decimal(14, 2)
-  status    OnlinePaymentStatus @default(PENDING)
-  valId     String?
-  cardType  String?
-  raw       Json?
-  paymentId String?             @unique
-  payment   Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  id          String              @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  tranId      String              @unique
+  amount      Decimal             @db.Decimal(14, 2)
+  status      OnlinePaymentStatus @default(PENDING)
+  valId       String?
+  cardType    String?
+  raw         Json?
+  /// Set when one checkout pays several invoices: [{ invoiceId, amount }].
+  allocations Json?
+  /// Where the client returns after paying (a portal page for batch payments).
+  returnTo    String?
+  paymentId   String?             @unique
+  payment     Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
 }
 
 // ---------------------------------------------------------------------------
@@ -709,4 +731,28 @@ model ProposalFile {
   size      Int
   data      Bytes
   createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Client portal sign-in
+// ---------------------------------------------------------------------------
+
+enum ClientTokenPurpose {
+  INVITE
+  RESET
+  LOGIN
+}
+
+/// One-time links for the client portal. Only a SHA-256 hash of the token is stored.
+model ClientAuthToken {
+  id        String             @id @default(cuid())
+  clientId  String
+  client    Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  purpose   ClientTokenPurpose
+  tokenHash String             @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  @@index([clientId, purpose])
 }
